@@ -7,7 +7,6 @@
  * Gemini AI product vision remains unconfigured until Phase 5 (server-side API).
  */
 import { supabase, isSupabaseConfigured, supabaseConfigError } from './supabaseClient';
-import { createNotConnectedError } from './apiConfig';
 
 function requireSupabase() {
   if (!isSupabaseConfigured || !supabase) {
@@ -85,9 +84,92 @@ function mapEnquiryRow(row) {
   };
 }
 
+async function resizeImageToJpegPayload(imageSource, maxDim = 1024, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const width = Math.max(1, Math.round((img.width || 1) * scale));
+      const height = Math.max(1, Math.round((img.height || 1) * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      const dataUrl = canvas.toDataURL('image/jpeg', quality);
+      const commaIndex = dataUrl.indexOf(',');
+      if (commaIndex === -1) {
+        reject(new Error('Could not encode image.'));
+        return;
+      }
+      resolve({
+        mimeType: 'image/jpeg',
+        imageBase64: dataUrl.slice(commaIndex + 1),
+      });
+    };
+    img.onerror = () => reject(new Error('Could not read the selected image.'));
+    img.src = imageSource;
+  });
+}
+
 export const productService = {
-  async identifyProductFromImage(/* file */) {
-    throw createNotConnectedError('Gemini Product Vision API (Phase 5 server-side)');
+  /**
+   * Sends a compressed JPEG copy to the secure server-side Gemini Vision endpoint
+   * (`POST /api/identify-product`). Never exposes any Gemini API key in the browser.
+   */
+  async identifyProductFromImage(imageUrl) {
+    if (!imageUrl) {
+      throw new Error('Please upload or capture a product image first.');
+    }
+
+    const { mimeType, imageBase64 } = await resizeImageToJpegPayload(imageUrl);
+
+    let accessToken = '';
+    if (isSupabaseConfigured && supabase) {
+      const { data } = await supabase.auth.getSession();
+      accessToken = data?.session?.access_token || '';
+    }
+
+    const response = await fetch('/api/identify-product', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      body: JSON.stringify({ mimeType, imageBase64 }),
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      const err = new Error(
+        'The /api/identify-product serverless endpoint is not active in plain Vite dev mode. Use `vercel dev` or deploy to Vercel with GEMINI_API_KEY configured.'
+      );
+      err.code = 'API_UNAVAILABLE_LOCAL';
+      throw err;
+    }
+
+    const payload = await response.json();
+    if (!response.ok) {
+      const err = new Error(payload?.error || 'Could not identify the product image.');
+      err.code = payload?.code || 'IDENTIFY_FAILED';
+      throw err;
+    }
+
+    return {
+      id: `ai-${Date.now()}`,
+      name: payload.product.name,
+      brand: payload.product.brand,
+      category: payload.product.category,
+      description: payload.product.description,
+      suggestedKeywords: payload.product.suggestedKeywords || [],
+      matchScore: payload.product.matchScore ?? 75,
+      sku: '',
+      image: imageUrl,
+      source: 'gemini',
+    };
   },
 };
 

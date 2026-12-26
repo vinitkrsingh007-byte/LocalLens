@@ -16,14 +16,15 @@ import UploadBox from '../../components/UploadBox';
 import LoadingState from '../../components/LoadingState';
 import StatusBadge from '../../components/StatusBadge';
 import { SAMPLE_PRODUCTS } from '../../data/mockData';
+import { productService } from '../../services/discoveryService';
 import { useLocalLens } from '../../hooks/useLocalLensState';
 import { useToast } from '../../hooks/useToast';
 import { cn, formatCurrency } from '../../utils/formatters';
 
 const RECOGNITION_STEPS = [
-  'Checking image framing & quality',
-  'Preparing visual feature layout (UI preview)',
-  'Matching sample local catalog',
+  'Optimizing photo for secure upload',
+  'Analyzing product with Gemini Vision API',
+  'Preparing local shop enquiry details',
 ];
 
 export default function ProductScanPage() {
@@ -35,8 +36,10 @@ export default function ProductScanPage() {
   const [mode, setMode] = useState('upload'); // 'upload' | 'camera'
   const [previewUrl, setPreviewUrl] = useState(location.state?.previewUrl || '');
   const [fileName, setFileName] = useState(location.state?.fileName || '');
+  const [isSampleSelection, setIsSampleSelection] = useState(false);
   const [scanState, setScanState] = useState('idle'); // 'idle' | 'loading' | 'matched'
   const [activeStep, setActiveStep] = useState(0);
+  const [scanError, setScanError] = useState('');
   const [matchedProduct, setMatchedProduct] = useState(null);
 
   // Camera refs & state
@@ -97,6 +100,8 @@ export default function ProductScanPage() {
     const dataUrl = canvas.toDataURL('image/png');
     setPreviewUrl(dataUrl);
     setFileName(`camera-capture-${Date.now()}.png`);
+    setIsSampleSelection(false);
+    setScanError('');
     setScanState('idle');
     setMatchedProduct(null);
     stopCamera();
@@ -110,6 +115,8 @@ export default function ProductScanPage() {
   const handleFileSelect = (file, url) => {
     setPreviewUrl(url);
     setFileName(file.name);
+    setIsSampleSelection(false);
+    setScanError('');
     setScanState('idle');
     setMatchedProduct(null);
   };
@@ -118,12 +125,14 @@ export default function ProductScanPage() {
     stopCamera();
     setPreviewUrl(product.image);
     setFileName(`${product.name} (sample)`);
-    setScanState('idle');
-    setMatchedProduct(null);
+    setIsSampleSelection(true);
+    setScanError('');
+    setScanState('matched');
+    setMatchedProduct({ ...product, source: 'sample' });
     setSelectedProduct(product);
   };
 
-  const handleIdentify = () => {
+  const handleIdentify = async () => {
     if (!previewUrl) {
       showToast({
         title: 'No image selected',
@@ -133,33 +142,59 @@ export default function ProductScanPage() {
       return;
     }
 
-    setScanState('loading');
-    setActiveStep(0);
+    setScanError('');
 
-    // UI preview recognition sequence (no Gemini API connected in Phase 1).
-    window.setTimeout(() => setActiveStep(1), 650);
-    window.setTimeout(() => setActiveStep(2), 1300);
-    window.setTimeout(() => {
+    if (isSampleSelection) {
       const sampleMatch =
         SAMPLE_PRODUCTS.find((p) => fileName.includes(p.name)) || SAMPLE_PRODUCTS[0];
-      setMatchedProduct(sampleMatch);
+      setMatchedProduct({ ...sampleMatch, source: 'sample' });
       setSelectedProduct(sampleMatch);
+      setScanState('matched');
+      return;
+    }
+
+    setScanState('loading');
+    setActiveStep(0);
+    const stepTimer = window.setTimeout(() => setActiveStep(1), 500);
+
+    try {
+      const identified = await productService.identifyProductFromImage(previewUrl);
+      setActiveStep(2);
+      setMatchedProduct(identified);
+      setSelectedProduct(identified);
       addRecentSearch({
         id: `srch-${Date.now()}`,
-        query: sampleMatch.name,
-        type: mode === 'camera' ? 'Camera Scan' : 'Photo Scan',
-        matches: sampleMatch.nearbyCount,
+        query: identified.name,
+        type: mode === 'camera' ? 'Camera Scan' : 'AI Photo Scan',
+        matches: 0,
         timeAgo: 'Just now',
-        image: sampleMatch.image,
+        image: previewUrl,
       });
       setScanState('matched');
-    }, 2050);
+      showToast({
+        title: 'Product identified',
+        description: `Detected ${identified.name} (${identified.category}).`,
+        tone: 'success',
+      });
+    } catch (err) {
+      setScanState('idle');
+      setScanError(err?.message || 'Could not identify this product image.');
+      showToast({
+        title: 'Scan unavailable',
+        description: err?.message || 'Please try again or choose a sample product.',
+        tone: 'info',
+      });
+    } finally {
+      window.clearTimeout(stepTimer);
+    }
   };
 
   const handleReset = () => {
     stopCamera();
     setPreviewUrl('');
     setFileName('');
+    setIsSampleSelection(false);
+    setScanError('');
     setScanState('idle');
     setMatchedProduct(null);
   };
@@ -173,11 +208,19 @@ export default function ProductScanPage() {
       <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-brand-200/70 bg-brand-50/60 px-4 py-3 text-xs text-brand-900">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
         <span>
-          <strong>Phase 1 UI Preview:</strong> Gemini Vision AI is not connected yet. Clicking{' '}
-          <em>Identify Product</em> demonstrates the loading state and sample match layout before
-          Phase 2 backend integration.
+          <strong>Secure Gemini Vision API:</strong> Uploaded photos are sent to{' '}
+          <code>/api/identify-product</code> on the server so your Gemini API key is never exposed
+          in the browser. Requires <code>GEMINI_API_KEY</code> on Vercel (or{' '}
+          <code>vercel dev</code> locally).
         </span>
       </div>
+
+      {scanError && (
+        <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <span>{scanError}</span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Input Controls */}
@@ -384,9 +427,14 @@ export default function ProductScanPage() {
               <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
                 <div className="flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-brand-600" />
-                  <span className="text-sm font-bold text-slate-900">Sample Match Result</span>
+                  <span className="text-sm font-bold text-slate-900">
+                    {matchedProduct.source === 'gemini' ? 'AI Match Result' : 'Sample Match Result'}
+                  </span>
                 </div>
-                <StatusBadge status="sample" label="UI Preview" />
+                <StatusBadge
+                  status={matchedProduct.source === 'gemini' ? 'active' : 'sample'}
+                  label={matchedProduct.source === 'gemini' ? 'Gemini AI' : 'Sample'}
+                />
               </div>
 
               <div className="bg-[#F4F5F7] p-6">
@@ -409,24 +457,41 @@ export default function ProductScanPage() {
 
                 <h3 className="mt-3 text-xl font-bold text-slate-900">{matchedProduct.name}</h3>
                 <p className="mt-1 text-xs font-medium text-slate-500">
-                  {matchedProduct.brand} · SKU {matchedProduct.sku}
+                  {matchedProduct.brand}
+                  {matchedProduct.sku ? ` · SKU ${matchedProduct.sku}` : ''}
                 </p>
                 <p className="mt-3 text-sm leading-relaxed text-slate-600">
                   {matchedProduct.description}
                 </p>
+                {Array.isArray(matchedProduct.suggestedKeywords) &&
+                  matchedProduct.suggestedKeywords.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {matchedProduct.suggestedKeywords.map((kw) => (
+                        <span
+                          key={kw}
+                          className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-medium text-brand-700"
+                        >
+                          {kw}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                 <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3.5">
                   <div>
-                    <p className="text-[11px] font-medium text-slate-500">Local price range</p>
+                    <p className="text-[11px] font-medium text-slate-500">
+                      {matchedProduct.priceRange ? 'Local price range' : 'Category'}
+                    </p>
                     <p className="mt-0.5 text-sm font-bold text-slate-900">
-                      {formatCurrency(matchedProduct.priceRange.min)} –{' '}
-                      {formatCurrency(matchedProduct.priceRange.max)}
+                      {matchedProduct.priceRange
+                        ? `${formatCurrency(matchedProduct.priceRange.min)} – ${formatCurrency(matchedProduct.priceRange.max)}`
+                        : matchedProduct.category}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[11px] font-medium text-slate-500">Matched shops</p>
+                    <p className="text-[11px] font-medium text-slate-500">Next step</p>
                     <p className="mt-0.5 text-sm font-bold text-brand-600">
-                      {matchedProduct.nearbyCount} nearby
+                      Ask live shops
                     </p>
                   </div>
                 </div>
