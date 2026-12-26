@@ -1,0 +1,345 @@
+import { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { User, Store, Eye, EyeOff, ArrowRight, AlertCircle, CheckCircle2, Info } from 'lucide-react';
+import BrandLogo from '../../components/BrandLogo';
+import {
+  validateEmail,
+  validatePassword,
+  validateRequired,
+  validatePhone,
+} from '../../utils/validators';
+import { useToast } from '../../hooks/useToast';
+import { cn } from '../../utils/formatters';
+
+export default function SignupPage() {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+
+  const initialRole = searchParams.get('role') === 'seller' ? 'seller' : 'customer';
+  const [role, setRole] = useState(initialRole);
+  const [showPassword, setShowPassword] = useState(false);
+
+  const [form, setForm] = useState({
+    fullName: '',
+    email: '',
+    phone: '',
+    password: '',
+    confirmPassword: '',
+    shopName: '',
+    sellerType: 'retailer',
+    city: '',
+    terms: false,
+  });
+  const [errors, setErrors] = useState({});
+
+  useEffect(() => {
+    const paramRole = searchParams.get('role');
+    if (paramRole === 'seller' || paramRole === 'customer') {
+      setRole(paramRole);
+    }
+  }, [searchParams]);
+
+  const updateField = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    if (errors[key]) setErrors((prev) => ({ ...prev, [key]: '' }));
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const nextErrors = {
+      fullName: validateRequired(form.fullName, 'Full name'),
+      email: validateEmail(form.email),
+      phone: validatePhone(form.phone),
+      password: validatePassword(form.password, { minLength: 8 }),
+      confirmPassword:
+        form.confirmPassword !== form.password ? 'Passwords do not match.' : '',
+      terms: !form.terms ? 'Please accept the terms to continue.' : '',
+    };
+
+    if (role === 'seller') {
+      nextErrors.shopName = validateRequired(form.shopName, 'Shop name');
+      nextErrors.city = validateRequired(form.city, 'Area / city');
+    }
+
+    const hasErrors = Object.values(nextErrors).some(Boolean);
+    if (hasErrors) {
+      setErrors(nextErrors);
+      return;
+    }
+
+    setErrors({});
+    showToast({
+      title: 'Account form validated',
+      description: `Registration saves to Supabase in Phase 2. Opening ${role} dashboard preview.`,
+      tone: 'success',
+    });
+    navigate(role === 'seller' ? '/seller/dashboard' : '/customer/dashboard');
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#F8F9FB]">
+      <header className="border-b border-slate-200/70 bg-white">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <BrandLogo to="/" />
+          <Link to="/login" className="text-sm font-medium text-slate-600 hover:text-slate-900">
+            Already registered? <span className="font-semibold text-brand-600">Log in</span>
+          </Link>
+        </div>
+      </header>
+
+      <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
+        <div className="w-full max-w-xl">
+          <div className="card p-7 sm:p-8">
+            <div className="text-center">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                Create your LocalLens account
+              </h1>
+              <p className="mt-1.5 text-sm text-slate-500">
+                Choose whether you are discovering products or listing a local shop
+              </p>
+            </div>
+
+            {/* Account Type Cards */}
+            <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {[
+                {
+                  id: 'customer',
+                  title: 'Customer Account',
+                  desc: 'Scan products and find nearby shops',
+                  icon: User,
+                },
+                {
+                  id: 'seller',
+                  title: 'Seller Account',
+                  desc: 'Retailers & wholesalers receiving enquiries',
+                  icon: Store,
+                },
+              ].map((opt) => {
+                const Icon = opt.icon;
+                const active = role === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setRole(opt.id)}
+                    className={cn(
+                      'flex items-start gap-3 rounded-2xl border p-4 text-left transition-all',
+                      active
+                        ? 'border-brand-500 bg-brand-50/50 ring-2 ring-brand-500/15'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
+                        active ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'
+                      )}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-slate-900">{opt.title}</span>
+                        {active && <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-600" />}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-slate-500">{opt.desc}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="full-name" className="label-text">
+                    Full name
+                  </label>
+                  <input
+                    id="full-name"
+                    type="text"
+                    value={form.fullName}
+                    onChange={(e) => updateField('fullName', e.target.value)}
+                    placeholder="e.g., Aarav Mehta"
+                    className={cn('input-field', errors.fullName && 'border-rose-400')}
+                  />
+                  {errors.fullName && <FieldError message={errors.fullName} />}
+                </div>
+
+                <div>
+                  <label htmlFor="phone" className="label-text">
+                    Phone number
+                  </label>
+                  <input
+                    id="phone"
+                    type="tel"
+                    value={form.phone}
+                    onChange={(e) => updateField('phone', e.target.value)}
+                    placeholder="+91 98765 43210"
+                    className={cn('input-field', errors.phone && 'border-rose-400')}
+                  />
+                  {errors.phone && <FieldError message={errors.phone} />}
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="signup-email" className="label-text">
+                  Email address
+                </label>
+                <input
+                  id="signup-email"
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => updateField('email', e.target.value)}
+                  placeholder="you@example.com"
+                  className={cn('input-field', errors.email && 'border-rose-400')}
+                />
+                {errors.email && <FieldError message={errors.email} />}
+              </div>
+
+              {role === 'seller' && (
+                <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Shop Information
+                  </p>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="shop-name" className="label-text">
+                        Shop / business name
+                      </label>
+                      <input
+                        id="shop-name"
+                        type="text"
+                        value={form.shopName}
+                        onChange={(e) => updateField('shopName', e.target.value)}
+                        placeholder="e.g., Verma Electronics"
+                        className={cn('input-field', errors.shopName && 'border-rose-400')}
+                      />
+                      {errors.shopName && <FieldError message={errors.shopName} />}
+                    </div>
+
+                    <div>
+                      <label htmlFor="seller-type" className="label-text">
+                        Business type
+                      </label>
+                      <select
+                        id="seller-type"
+                        value={form.sellerType}
+                        onChange={(e) => updateField('sellerType', e.target.value)}
+                        className="input-field"
+                      >
+                        <option value="retailer">Retailer (Single units)</option>
+                        <option value="wholesaler">Wholesaler (Bulk orders)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="shop-city" className="label-text">
+                      Neighborhood / city
+                    </label>
+                    <input
+                      id="shop-city"
+                      type="text"
+                      value={form.city}
+                      onChange={(e) => updateField('city', e.target.value)}
+                      placeholder="e.g., Indiranagar, Bengaluru"
+                      className={cn('input-field', errors.city && 'border-rose-400')}
+                    />
+                    {errors.city && <FieldError message={errors.city} />}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="signup-password" className="label-text">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="signup-password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={form.password}
+                      onChange={(e) => updateField('password', e.target.value)}
+                      placeholder="Min. 8 characters"
+                      className={cn('input-field pr-10', errors.password && 'border-rose-400')}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {errors.password && <FieldError message={errors.password} />}
+                </div>
+
+                <div>
+                  <label htmlFor="confirm-password" className="label-text">
+                    Confirm password
+                  </label>
+                  <input
+                    id="confirm-password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={form.confirmPassword}
+                    onChange={(e) => updateField('confirmPassword', e.target.value)}
+                    placeholder="Re-enter password"
+                    className={cn('input-field', errors.confirmPassword && 'border-rose-400')}
+                  />
+                  {errors.confirmPassword && <FieldError message={errors.confirmPassword} />}
+                </div>
+              </div>
+
+              <div>
+                <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={form.terms}
+                    onChange={(e) => updateField('terms', e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                  />
+                  <span>
+                    I agree to LocalLens preview terms and understand that account data is not
+                    stored until Phase 2 backend integration.
+                  </span>
+                </label>
+                {errors.terms && <FieldError message={errors.terms} />}
+              </div>
+
+              <button type="submit" className="btn-primary w-full py-2.5">
+                Create {role === 'seller' ? 'Seller' : 'Customer'} Account
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </form>
+
+            <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-brand-200/70 bg-brand-50/70 p-3 text-xs text-brand-800">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+              <span>
+                Phase 1 validates this form client-side only. No credentials are sent or persisted.
+              </span>
+            </div>
+          </div>
+
+          <p className="mt-6 text-center text-sm text-slate-500">
+            Already have an account?{' '}
+            <Link to="/login" className="font-semibold text-brand-600 hover:text-brand-700">
+              Sign in here
+            </Link>
+          </p>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function FieldError({ message }) {
+  return (
+    <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-rose-600">
+      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+      {message}
+    </p>
+  );
+}

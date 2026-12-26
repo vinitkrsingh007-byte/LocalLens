@@ -1,0 +1,55 @@
+import { useEffect } from 'react';
+import { Routes, Route, useLocation } from 'react-router-dom';
+
+import LandingPage from '../pages/public/LandingPage';
+import LoginPage from '../pages/public/LoginPage';
+import SignupPage from '../pages/public/SignupPage';
+import NotFoundPage from '../pages/public/NotFoundPage';
+
+import CustomerDashboard from '../pages/customer/CustomerDashboard';
+import ProductScanPage from '../pages/customer/ProductScanPage';
+import NearbyResultsPage from '../pages/customer/NearbyResultsPage';
+
+import SellerDashboard from '../pages/seller/SellerDashboard';
+import SellerEnquiriesPage from '../pages/seller/SellerEnquiriesPage';
+
+import AdminDashboard from '../pages/admin/AdminDashboard';
+
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (!hash) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }, [pathname, hash]);
+  return null;
+}
+
+export default function AppRoutes() {
+  return (
+    <>
+      <ScrollToTop />
+      <Routes>
+        {/* Public */}
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
+
+        {/* Customer */}
+        <Route path="/customer/dashboard" element={<CustomerDashboard />} />
+        <Route path="/customer/scan" element={<ProductScanPage />} />
+        <Route path="/customer/results" element={<NearbyResultsPage />} />
+
+        {/* Seller */}
+        <Route path="/seller/dashboard" element={<SellerDashboard />} />
+        <Route path="/seller/enquiries" element={<SellerEnquiriesPage />} />
+
+        {/* Admin */}
+        <Route path="/admin/dashboard" element={<AdminDashboard />} />
+
+        {/* Fallback */}
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </>
+  );
+}
