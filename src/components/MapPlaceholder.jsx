@@ -23,7 +23,7 @@ export default function MapPlaceholder({
         <div>
           <h3 className="text-sm font-semibold text-slate-900">Nearby Radius Map</h3>
           <p className="text-[11px] text-slate-500">
-            Within {radiusKm} km · Map placeholder (Phase 2)
+            Within {radiusKm} km · Interactive radius preview
           </p>
         </div>
         <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700">

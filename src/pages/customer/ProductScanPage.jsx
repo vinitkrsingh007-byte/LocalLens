@@ -418,7 +418,7 @@ export default function ProductScanPage() {
           {scanState === 'loading' ? (
             <LoadingState
               title="Analyzing product image..."
-              description="Previewing the Phase 1 recognition pipeline before matching nearby shops."
+              description="Optimizing your photo and running Gemini Vision recognition."
               steps={RECOGNITION_STEPS}
               activeStep={activeStep}
             />

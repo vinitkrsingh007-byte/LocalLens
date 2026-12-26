@@ -71,7 +71,7 @@ export default function Navbar() {
             {portalOpen && (
               <div className="absolute left-0 top-full mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-2 shadow-card-hover">
                 <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Phase 1 UI Views
+                  Portals
                 </p>
                 {PORTAL_LINKS.map((item) => {
                   const Icon = item.icon;

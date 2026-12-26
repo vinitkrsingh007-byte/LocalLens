@@ -11,8 +11,7 @@ export default function NotFoundPage() {
       </div>
       <h1 className="mt-5 text-3xl font-bold tracking-tight text-slate-900">Page not found</h1>
       <p className="mt-2 max-w-md text-sm text-slate-500">
-        We couldn’t locate that route on LocalLens. Head back home or open one of the Phase 1
-        dashboards.
+        We couldn’t locate that route on LocalLens. Head back home or open your dashboard.
       </p>
       <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
         <Link to="/" className="btn-primary">

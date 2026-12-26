@@ -13,8 +13,8 @@ export default function Footer() {
               wholesalers in real time.
             </p>
             <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700 ring-1 ring-inset ring-brand-200/70">
-              <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
-              Phase 1 UI Foundation
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Installable Android PWA
             </span>
           </div>
 
@@ -102,7 +102,7 @@ export default function Footer() {
 
         <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-slate-100 pt-8 text-xs text-slate-500 sm:flex-row sm:items-center">
           <p>&copy; {new Date().getFullYear()} LocalLens. All rights reserved.</p>
-          <p>Sample data shown for UI preview. Backend &amp; AI integration scheduled for Phase 2.</p>
+          <p>Local product discovery powered by Supabase and Gemini Vision.</p>
         </div>
       </div>
     </footer>

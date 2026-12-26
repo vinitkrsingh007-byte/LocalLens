@@ -217,7 +217,7 @@ export default function CustomerDashboard() {
                 Drop a screenshot or photo to identify nearby stock
               </p>
             </div>
-            <StatusBadge status="sample" label="Phase 2 AI" />
+            <StatusBadge status="active" label="Gemini AI" />
           </div>
 
           <UploadBox

@@ -303,7 +303,7 @@ export default function LoginPage() {
 
             <div className="mt-5 border-t border-slate-100 pt-4">
               <p className="mb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Quick Preview Access
+                Open Your Portal
               </p>
               <div className="grid grid-cols-3 gap-2">
                 <Link

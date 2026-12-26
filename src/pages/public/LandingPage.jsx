@@ -163,7 +163,7 @@ export default function LandingPage() {
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                  Phase 1 UI ready
+                  Installable Android PWA
                 </span>
               </div>
             </div>
@@ -179,7 +179,7 @@ export default function LandingPage() {
                       </span>
                       Visual Match Preview
                     </div>
-                    <StatusBadge status="sample" label="Sample UI" />
+                    <StatusBadge status="active" label="Gemini Vision" />
                   </div>
 
                   <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-12">
@@ -482,8 +482,8 @@ export default function LandingPage() {
               Explore the complete LocalLens experience
             </h2>
             <p className="mt-2.5 text-sm text-slate-600 sm:text-base">
-              Preview the customer scan flow, nearby seller matching, seller YES/NO inbox, and
-              admin operations dashboard built for Phase 1.
+              Explore the customer scan flow, live nearby seller matching, seller YES/NO inbox,
+              and admin operations console.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3">

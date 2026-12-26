@@ -329,6 +329,7 @@ export default function SignupPage() {
                     <input
                       id="signup-password"
                       type={showPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
                       value={form.password}
                       onChange={(e) => updateField('password', e.target.value)}
                       placeholder="Min. 8 characters"
@@ -353,6 +354,7 @@ export default function SignupPage() {
                   <input
                     id="confirm-password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
                     value={form.confirmPassword}
                     onChange={(e) => updateField('confirmPassword', e.target.value)}
                     placeholder="Re-enter password"
@@ -371,8 +373,7 @@ export default function SignupPage() {
                     className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                   />
                   <span>
-                    I agree to LocalLens preview terms and understand that account data is not
-                    stored until Phase 2 backend integration.
+                    I agree to LocalLens terms and privacy policy for local product discovery.
                   </span>
                 </label>
                 {errors.terms && <FieldError message={errors.terms} />}
