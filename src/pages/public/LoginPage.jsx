@@ -1,13 +1,31 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { User, Store, Eye, EyeOff, ArrowRight, Info, AlertCircle } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { User, Store, Eye, EyeOff, ArrowRight, Info, AlertCircle, Loader2 } from 'lucide-react';
 import BrandLogo from '../../components/BrandLogo';
 import { validateEmail, validatePassword } from '../../utils/validators';
+import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { cn } from '../../utils/formatters';
 
+function getRedirectPath(userRole) {
+  if (userRole === 'admin') return '/admin/dashboard';
+  if (userRole === 'seller') return '/seller/dashboard';
+  if (userRole === 'customer') return '/customer/dashboard';
+  return null;
+}
+
+function isPathAllowedForRole(pathname, userRole) {
+  if (!pathname) return false;
+  if (userRole === 'admin') return pathname.startsWith('/admin/');
+  if (userRole === 'seller') return pathname.startsWith('/seller/');
+  if (userRole === 'customer') return pathname.startsWith('/customer/');
+  return false;
+}
+
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { signIn, signOut, resetPassword, isConfigured } = useAuth();
   const { showToast } = useToast();
 
   const [role, setRole] = useState('customer');
@@ -15,10 +33,16 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [authError, setAuthError] = useState('');
   const [errors, setErrors] = useState({});
 
-  const handleSubmit = (event) => {
+  const intendedPath = location.state?.from?.pathname || '';
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    setAuthError('');
+
     const nextErrors = {
       email: validateEmail(email),
       password: validatePassword(password, { minLength: 6 }),
@@ -30,12 +54,86 @@ export default function LoginPage() {
     }
 
     setErrors({});
-    showToast({
-      title: 'UI Preview Mode',
-      description: `Authentication connects in Phase 2 (Supabase). Opening ${role} dashboard preview.`,
-      tone: 'info',
-    });
-    navigate(role === 'seller' ? '/seller/dashboard' : '/customer/dashboard');
+
+    if (!isConfigured) {
+      showToast({
+        title: 'Supabase not configured yet',
+        description: 'Add your Supabase credentials to .env.local to sign in.',
+        tone: 'info',
+      });
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      const data = await signIn({ email, password });
+      const profile = data?.profile ?? null;
+
+      // Fail closed if profile is missing — never fall back to user_metadata.role
+      if (!profile || !profile.role) {
+        await signOut();
+        setAuthError(
+          'Your account profile could not be loaded from the database. Please try again or contact support.'
+        );
+        return;
+      }
+
+      if (!profile.is_active) {
+        await signOut();
+        setAuthError('Your account has been deactivated. Please contact an administrator.');
+        return;
+      }
+
+      const defaultPath = getRedirectPath(profile.role);
+      if (!defaultPath) {
+        await signOut();
+        setAuthError('Your account role is not recognized. Please contact support.');
+        return;
+      }
+
+      const targetPath = isPathAllowedForRole(intendedPath, profile.role)
+        ? intendedPath
+        : defaultPath;
+
+      showToast({
+        title: 'Signed in',
+        description: `Welcome back${profile.full_name ? `, ${profile.full_name}` : ''}.`,
+        tone: 'success',
+      });
+      navigate(targetPath, { replace: true });
+    } catch (err) {
+      setAuthError(err?.message || 'Unable to sign in. Please check your credentials.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!isConfigured) {
+      showToast({
+        title: 'Password reset',
+        description: 'Add your Supabase credentials in .env.local to enable email reset links.',
+        tone: 'info',
+      });
+      return;
+    }
+
+    const emailError = validateEmail(email);
+    if (emailError) {
+      setErrors((prev) => ({ ...prev, email: emailError }));
+      return;
+    }
+
+    try {
+      await resetPassword(email);
+      showToast({
+        title: 'Reset email sent',
+        description: `Check ${email.trim()} for a password reset link.`,
+        tone: 'success',
+      });
+    } catch (err) {
+      setAuthError(err?.message || 'Could not send reset email.');
+    }
   };
 
   return (
@@ -121,13 +219,7 @@ export default function LoginPage() {
                   </label>
                   <button
                     type="button"
-                    onClick={() =>
-                      showToast({
-                        title: 'Password reset',
-                        description: 'Email reset links will be enabled in Phase 2 with Supabase Auth.',
-                        tone: 'info',
-                      })
-                    }
+                    onClick={handleForgotPassword}
                     className="text-xs font-medium text-brand-600 hover:text-brand-700"
                   >
                     Forgot password?
@@ -176,19 +268,38 @@ export default function LoginPage() {
                 Keep me signed in on this device
               </label>
 
-              <button type="submit" className="btn-primary w-full py-2.5">
-                Sign in as {role === 'seller' ? 'Seller' : 'Customer'}
-                <ArrowRight className="h-4 w-4" />
+              {authError && (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{authError}</span>
+                </div>
+              )}
+
+              <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Signing in...
+                  </>
+                ) : (
+                  <>
+                    Sign in as {role === 'seller' ? 'Seller' : 'Customer'}
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
               </button>
             </form>
 
-            <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-brand-200/70 bg-brand-50/70 p-3 text-xs text-brand-800">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
-              <span>
-                <strong>Phase 1 notice:</strong> No real authentication backend is connected yet.
-                Submit a valid form or use the quick preview links below.
-              </span>
-            </div>
+            {!isConfigured && (
+              <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-brand-200/70 bg-brand-50/70 p-3 text-xs text-brand-800">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+                <span>
+                  <strong>Supabase ready:</strong> Add <code>VITE_SUPABASE_URL</code> and{' '}
+                  <code>VITE_SUPABASE_ANON_KEY</code> to <code>.env.local</code> to activate live
+                  login. Preview links remain available below.
+                </span>
+              </div>
+            )}
 
             <div className="mt-5 border-t border-slate-100 pt-4">
               <p className="mb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">

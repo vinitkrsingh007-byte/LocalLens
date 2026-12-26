@@ -1,20 +1,23 @@
 /**
- * Phase 1 API configuration placeholder.
- * No live backend or third-party AI SDK is connected yet.
- * Phase 2 will wire Supabase auth/database and Gemini vision endpoints here.
+ * Central API configuration.
+ * Supabase client activates automatically when VITE_SUPABASE_URL and
+ * VITE_SUPABASE_ANON_KEY are provided in .env.local (never committed).
+ * Gemini / AI vision endpoints remain unconfigured until integrated.
  */
+import { isSupabaseConfigured } from './supabaseClient';
+
 export const API_CONFIG = {
-  phase: 1,
-  mode: 'ui-preview',
-  supabaseEnabled: false,
+  phase: 2,
+  mode: isSupabaseConfigured ? 'supabase-connected' : 'ui-preview',
+  supabaseEnabled: isSupabaseConfigured,
   aiVisionEnabled: false,
   baseUrl: '',
 };
 
 export function createNotConnectedError(serviceName) {
   const err = new Error(
-    `${serviceName} is not connected in Phase 1 (UI foundation). Wire this service in Phase 2.`
+    `${serviceName} is not configured yet. Add your local credentials to .env.local to enable it.`
   );
-  err.code = 'PHASE_1_NOT_CONNECTED';
+  err.code = 'SUPABASE_NOT_CONFIGURED';
   return err;
 }

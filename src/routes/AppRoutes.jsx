@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 
+import ProtectedRoute from '../components/ProtectedRoute';
+
 import LandingPage from '../pages/public/LandingPage';
 import LoginPage from '../pages/public/LoginPage';
 import SignupPage from '../pages/public/SignupPage';
@@ -35,17 +37,59 @@ export default function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
 
-        {/* Customer */}
-        <Route path="/customer/dashboard" element={<CustomerDashboard />} />
-        <Route path="/customer/scan" element={<ProductScanPage />} />
-        <Route path="/customer/results" element={<NearbyResultsPage />} />
+        {/* Customer (requires profiles.role === 'customer') */}
+        <Route
+          path="/customer/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={['customer']}>
+              <CustomerDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/customer/scan"
+          element={
+            <ProtectedRoute allowedRoles={['customer']}>
+              <ProductScanPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/customer/results"
+          element={
+            <ProtectedRoute allowedRoles={['customer']}>
+              <NearbyResultsPage />
+            </ProtectedRoute>
+          }
+        />
 
-        {/* Seller */}
-        <Route path="/seller/dashboard" element={<SellerDashboard />} />
-        <Route path="/seller/enquiries" element={<SellerEnquiriesPage />} />
+        {/* Seller (requires profiles.role === 'seller') */}
+        <Route
+          path="/seller/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={['seller']}>
+              <SellerDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/seller/enquiries"
+          element={
+            <ProtectedRoute allowedRoles={['seller']}>
+              <SellerEnquiriesPage />
+            </ProtectedRoute>
+          }
+        />
 
-        {/* Admin */}
-        <Route path="/admin/dashboard" element={<AdminDashboard />} />
+        {/* Admin (requires profiles.role === 'admin') */}
+        <Route
+          path="/admin/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <AdminDashboard />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Fallback */}
         <Route path="*" element={<NotFoundPage />} />

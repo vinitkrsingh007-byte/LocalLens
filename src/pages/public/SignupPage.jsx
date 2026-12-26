@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { User, Store, Eye, EyeOff, ArrowRight, AlertCircle, CheckCircle2, Info } from 'lucide-react';
+import { User, Store, Eye, EyeOff, ArrowRight, AlertCircle, CheckCircle2, Info, Loader2 } from 'lucide-react';
 import BrandLogo from '../../components/BrandLogo';
 import {
   validateEmail,
@@ -8,17 +8,21 @@ import {
   validateRequired,
   validatePhone,
 } from '../../utils/validators';
+import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { cn } from '../../utils/formatters';
 
 export default function SignupPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { signUp, isConfigured } = useAuth();
   const { showToast } = useToast();
 
   const initialRole = searchParams.get('role') === 'seller' ? 'seller' : 'customer';
   const [role, setRole] = useState(initialRole);
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [authError, setAuthError] = useState('');
 
   const [form, setForm] = useState({
     fullName: '',
@@ -43,10 +47,13 @@ export default function SignupPage() {
   const updateField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: '' }));
+    if (authError) setAuthError('');
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    setAuthError('');
+
     const nextErrors = {
       fullName: validateRequired(form.fullName, 'Full name'),
       email: validateEmail(form.email),
@@ -69,12 +76,74 @@ export default function SignupPage() {
     }
 
     setErrors({});
-    showToast({
-      title: 'Account form validated',
-      description: `Registration saves to Supabase in Phase 2. Opening ${role} dashboard preview.`,
-      tone: 'success',
-    });
-    navigate(role === 'seller' ? '/seller/dashboard' : '/customer/dashboard');
+
+    if (!isConfigured) {
+      showToast({
+        title: 'Supabase not configured yet',
+        description: `Add credentials to .env.local to save accounts. Opening ${role} dashboard preview.`,
+        tone: 'info',
+      });
+      navigate(role === 'seller' ? '/seller/dashboard' : '/customer/dashboard');
+      return;
+    }
+
+    const metadata = {
+      role,
+      full_name: form.fullName.trim(),
+      phone: form.phone.trim(),
+      ...(role === 'seller'
+        ? {
+            shop_name: form.shopName.trim(),
+            seller_type: form.sellerType,
+            city: form.city.trim(),
+          }
+        : {}),
+    };
+
+    try {
+      setSubmitting(true);
+      const data = await signUp({
+        email: form.email,
+        password: form.password,
+        metadata,
+      });
+
+      if (data?.session) {
+        const dbRole = data?.profile?.role;
+        if (!dbRole || !data?.profile?.is_active) {
+          showToast({
+            title: 'Account created',
+            description: 'Please sign in once your profile finishes initializing.',
+            tone: 'info',
+          });
+          navigate('/login', { replace: true });
+          return;
+        }
+        const redirectPath =
+          dbRole === 'admin'
+            ? '/admin/dashboard'
+            : dbRole === 'seller'
+              ? '/seller/dashboard'
+              : '/customer/dashboard';
+        showToast({
+          title: 'Account created',
+          description: `Welcome to LocalLens${data.profile.full_name ? `, ${data.profile.full_name}` : ''}!`,
+          tone: 'success',
+        });
+        navigate(redirectPath, { replace: true });
+      } else {
+        showToast({
+          title: 'Check your email',
+          description: `We sent a confirmation link to ${form.email.trim()}. Confirm it before signing in.`,
+          tone: 'success',
+        });
+        navigate('/login');
+      }
+    } catch (err) {
+      setAuthError(err?.message || 'Unable to create your account. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -309,18 +378,38 @@ export default function SignupPage() {
                 {errors.terms && <FieldError message={errors.terms} />}
               </div>
 
-              <button type="submit" className="btn-primary w-full py-2.5">
-                Create {role === 'seller' ? 'Seller' : 'Customer'} Account
-                <ArrowRight className="h-4 w-4" />
+              {authError && (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{authError}</span>
+                </div>
+              )}
+
+              <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Creating account...
+                  </>
+                ) : (
+                  <>
+                    Create {role === 'seller' ? 'Seller' : 'Customer'} Account
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
               </button>
             </form>
 
-            <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-brand-200/70 bg-brand-50/70 p-3 text-xs text-brand-800">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
-              <span>
-                Phase 1 validates this form client-side only. No credentials are sent or persisted.
-              </span>
-            </div>
+            {!isConfigured && (
+              <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-brand-200/70 bg-brand-50/70 p-3 text-xs text-brand-800">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+                <span>
+                  <strong>Supabase ready:</strong> Form validates client-side until{' '}
+                  <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> are set in{' '}
+                  <code>.env.local</code>.
+                </span>
+              </div>
+            )}
           </div>
 
           <p className="mt-6 text-center text-sm text-slate-500">

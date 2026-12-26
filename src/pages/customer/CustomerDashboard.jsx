@@ -9,11 +9,17 @@ import SellerCard from '../../components/SellerCard';
 import StatusBadge from '../../components/StatusBadge';
 import { SAMPLE_PRODUCTS, SAMPLE_SELLERS } from '../../data/mockData';
 import { useLocalLens } from '../../hooks/useLocalLensState';
+import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 
 export default function CustomerDashboard() {
   const navigate = useNavigate();
+  const { profile } = useAuth();
   const { showToast } = useToast();
+  const firstName = profile?.full_name?.trim().split(/\s+/)[0] || '';
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const {
     recentSearches,
     addRecentSearch,
@@ -97,7 +103,7 @@ export default function CustomerDashboard() {
               Discover nearby
             </span>
             <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Good afternoon, Aarav
+              {greeting}{firstName ? `, ${firstName}` : ''}
             </h2>
             <p className="mt-1.5 text-sm text-slate-500">
               Search by product name or upload a photo to check stock with verified retailers and

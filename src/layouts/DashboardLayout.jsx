@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   Menu,
   Bell,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
 import StatusBadge from '../components/StatusBadge';
+import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { getInitials } from '../utils/formatters';
 
@@ -44,10 +45,50 @@ export default function DashboardLayout({
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const navigate = useNavigate();
+  const { user: authUser, profile, isAuthenticated, isConfigured, signOut } = useAuth();
   const { showToast } = useToast();
 
   const navItems = NAV_BY_ROLE[role] || NAV_BY_ROLE.customer;
-  const user = USER_BY_ROLE[role] || USER_BY_ROLE.customer;
+  const fallbackUser = USER_BY_ROLE[role] || USER_BY_ROLE.customer;
+  const displayName =
+    profile?.full_name?.trim() ||
+    authUser?.email?.split('@')[0] ||
+    fallbackUser.name;
+  const displaySubtitle =
+    profile?.email || authUser?.email || fallbackUser.subtitle;
+  const user = isAuthenticated && authUser
+    ? {
+        name: displayName,
+        subtitle: displaySubtitle,
+      }
+    : fallbackUser;
+
+  const handleLogout = async () => {
+    try {
+      setSigningOut(true);
+      await signOut();
+      showToast({
+        title: isAuthenticated ? 'Signed out' : 'Signed out of preview',
+        description: isAuthenticated
+          ? 'Your session has ended safely.'
+          : isConfigured
+            ? 'Returned to sign-in screen.'
+            : 'Returned to sign-in screen (add .env.local to connect Supabase).',
+        tone: 'info',
+      });
+      navigate('/login');
+    } catch (err) {
+      showToast({
+        title: 'Sign out failed',
+        description: err?.message || 'Could not end the session. Please try again.',
+        tone: 'error',
+      });
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   const sampleNotifications =
     role === 'seller'
@@ -145,21 +186,16 @@ export default function DashboardLayout({
                 </div>
               </div>
 
-              <Link
-                to="/login"
-                onClick={() =>
-                  showToast({
-                    title: 'Signed out of preview',
-                    description: 'Returned to sign-in screen (Phase 1 has no live session).',
-                    tone: 'info',
-                  })
-                }
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-rose-50 hover:text-brand-600"
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={handleLogout}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-rose-50 hover:text-brand-600 disabled:opacity-60"
                 title="Sign out"
                 aria-label="Sign out"
               >
                 <LogOut className="h-4 w-4" />
-              </Link>
+              </button>
             </div>
           </div>
         </header>
