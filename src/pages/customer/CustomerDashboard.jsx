@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Search, Camera, MapPin, Clock, ArrowRight, Sparkles } from 'lucide-react';
 import DashboardLayout from '../../layouts/DashboardLayout';
@@ -7,30 +7,48 @@ import UploadBox from '../../components/UploadBox';
 import ProductCard from '../../components/ProductCard';
 import SellerCard from '../../components/SellerCard';
 import StatusBadge from '../../components/StatusBadge';
-import { SAMPLE_PRODUCTS, SAMPLE_SELLERS } from '../../data/mockData';
+import { SAMPLE_PRODUCTS } from '../../data/mockData';
+import { shopsService, enquiryService } from '../../services/discoveryService';
 import { useLocalLens } from '../../hooks/useLocalLensState';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
+import { formatCurrency, formatRelativeTime } from '../../utils/formatters';
 
 export default function CustomerDashboard() {
   const navigate = useNavigate();
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const { showToast } = useToast();
   const firstName = profile?.full_name?.trim().split(/\s+/)[0] || '';
   const hour = new Date().getHours();
   const greeting =
     hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const {
-    recentSearches,
-    addRecentSearch,
-    setSelectedProduct,
-    sentEnquirySellerIds,
-    markEnquirySent,
-  } = useLocalLens();
+  const { recentSearches, addRecentSearch, setSelectedProduct } = useLocalLens();
+
+  const [activeShops, setActiveShops] = useState([]);
+  const [myEnquiries, setMyEnquiries] = useState([]);
+  const [sentShopIds, setSentShopIds] = useState([]);
+  const [submittingShopId, setSubmittingShopId] = useState(null);
 
   const [query, setQuery] = useState('');
   const [uploadPreview, setUploadPreview] = useState('');
   const [uploadName, setUploadName] = useState('');
+
+  const loadLiveData = useCallback(async () => {
+    try {
+      const [shopsList, enquiriesList] = await Promise.all([
+        shopsService.listActiveShops(),
+        user?.id ? enquiryService.listCustomerEnquiries(user.id) : Promise.resolve([]),
+      ]);
+      setActiveShops(shopsList);
+      setMyEnquiries(enquiriesList);
+    } catch {
+      // Keep UI usable even if initial fetch fails
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    loadLiveData();
+  }, [loadLiveData]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -71,19 +89,40 @@ export default function CustomerDashboard() {
     });
   };
 
-  const handleEnquire = (seller) => {
-    markEnquirySent(seller.id);
-    showToast({
-      title: `Enquiry sent to ${seller.name}`,
-      description: 'Preview updated — live seller notifications connect in Phase 2.',
-      tone: 'success',
-    });
+  const handleEnquire = async (seller) => {
+    if (!user?.id) return;
+    try {
+      setSubmittingShopId(seller.id);
+      await enquiryService.createEnquiry({
+        customerId: user.id,
+        shopId: seller.id,
+        productName: query.trim() || SAMPLE_PRODUCTS[0].name,
+        category: seller.category || 'General',
+        quantity: 1,
+        locationText: seller.city || '',
+      });
+      setSentShopIds((prev) => (prev.includes(seller.id) ? prev : [...prev, seller.id]));
+      loadLiveData();
+      showToast({
+        title: `Enquiry sent to ${seller.name}`,
+        description: 'Your contact info stays private until the seller replies YES.',
+        tone: 'success',
+      });
+    } catch (err) {
+      showToast({
+        title: 'Enquiry failed',
+        description: err?.message || 'Could not send enquiry.',
+        tone: 'error',
+      });
+    } finally {
+      setSubmittingShopId(null);
+    }
   };
 
   const handleCall = (seller) => {
     showToast({
       title: seller.name,
-      description: `Phone: ${seller.phone} (sample contact)`,
+      description: seller.phone ? `Phone: ${seller.phone}` : 'No public phone listed.',
       tone: 'info',
     });
   };
@@ -136,7 +175,7 @@ export default function CustomerDashboard() {
               Open Product Scanner
             </Link>
             <Link to="/customer/results" className="btn-secondary justify-center px-5 py-3">
-              Browse 6 Nearby Shops
+              Browse {activeShops.length} Active {activeShops.length === 1 ? 'Shop' : 'Shops'}
             </Link>
           </div>
         </div>
@@ -152,17 +191,17 @@ export default function CustomerDashboard() {
           accent="brand"
         />
         <StatCard
-          label="Verified Shops Nearby"
-          value={SAMPLE_SELLERS.filter((s) => s.verified).length}
-          trend="Within 5 km"
+          label="Active Shops"
+          value={activeShops.length}
+          trend="Live from Supabase"
           trendTone="positive"
           icon={MapPin}
           accent="emerald"
         />
         <StatCard
-          label="Enquiries Sent"
-          value={sentEnquirySellerIds.length}
-          sublabel="Sample preview counter"
+          label="My Enquiries"
+          value={myEnquiries.length}
+          sublabel={`${myEnquiries.filter((e) => e.status === 'confirmed').length} confirmed YES`}
           icon={Clock}
           accent="slate"
         />
@@ -272,13 +311,57 @@ export default function CustomerDashboard() {
         </div>
       </section>
 
-      {/* Nearby Shops */}
+      {/* My Live Enquiries */}
+      {myEnquiries.length > 0 && (
+        <section className="mt-8">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-lg font-bold text-slate-900">My Enquiries</h3>
+              <p className="text-xs text-slate-500">Live status and quotes from local sellers</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {myEnquiries.slice(0, 4).map((enq) => (
+              <div key={enq.id} className="card p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge status={enq.status} />
+                      {enq.quotedPrice != null && (
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-800">
+                          {formatCurrency(enq.quotedPrice, enq.currency || 'INR')}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1.5 truncate text-sm font-bold text-slate-900">
+                      {enq.productName}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {enq.shopName || 'Local shop'} · Qty {enq.quantity}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-[11px] text-slate-400">
+                    {formatRelativeTime(enq.minutesAgo)}
+                  </span>
+                </div>
+                {enq.sellerNote && (
+                  <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                    Seller reply: {enq.sellerNote}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Active Nearby Shops */}
       <section className="mt-8">
         <div className="mb-4 flex items-end justify-between gap-3">
           <div>
-            <h3 className="text-lg font-bold text-slate-900">Nearby Shops</h3>
+            <h3 className="text-lg font-bold text-slate-900">Active Shops</h3>
             <p className="text-xs text-slate-500">
-              Verified local retailers and wholesalers closest to you (sample data)
+              Approved local retailers and wholesalers loaded live from Supabase
             </p>
           </div>
           <Link
@@ -290,17 +373,27 @@ export default function CustomerDashboard() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {SAMPLE_SELLERS.slice(0, 4).map((seller) => (
-            <SellerCard
-              key={seller.id}
-              seller={seller}
-              enquirySent={sentEnquirySellerIds.includes(seller.id)}
-              onEnquire={handleEnquire}
-              onCall={handleCall}
-            />
-          ))}
-        </div>
+        {activeShops.length === 0 ? (
+          <div className="card p-8 text-center">
+            <p className="text-sm font-semibold text-slate-900">No active shops yet</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Once an admin approves a registered seller shop, it will appear here automatically.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {activeShops.slice(0, 4).map((seller) => (
+              <SellerCard
+                key={seller.id}
+                seller={seller}
+                enquirySent={sentShopIds.includes(seller.id)}
+                submitting={submittingShopId === seller.id}
+                onEnquire={handleEnquire}
+                onCall={handleCall}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Popular Products */}

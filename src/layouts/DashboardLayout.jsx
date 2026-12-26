@@ -21,11 +21,11 @@ const NAV_BY_ROLE = {
   customer: [
     { label: 'Dashboard', to: '/customer/dashboard', icon: Home, end: true },
     { label: 'Scan Product', to: '/customer/scan', icon: Camera },
-    { label: 'Nearby Sellers', to: '/customer/results', icon: MapPin, badge: 6 },
+    { label: 'Nearby Sellers', to: '/customer/results', icon: MapPin },
   ],
   seller: [
     { label: 'Overview', to: '/seller/dashboard', icon: Store, end: true },
-    { label: 'Enquiries', to: '/seller/enquiries', icon: Inbox, badge: 3 },
+    { label: 'Enquiries', to: '/seller/enquiries', icon: Inbox },
   ],
   admin: [{ label: 'Platform Overview', to: '/admin/dashboard', icon: ShieldCheck, end: true }],
 };
@@ -133,7 +133,11 @@ export default function DashboardLayout({
                   <h1 className="truncate text-base font-bold text-slate-900 sm:text-lg">
                     {title}
                   </h1>
-                  <StatusBadge status="sample" label="UI Preview" className="hidden sm:inline-flex" />
+                  <StatusBadge
+                    status={isAuthenticated ? 'active' : 'sample'}
+                    label={isAuthenticated ? 'Live' : 'UI Preview'}
+                    className="hidden sm:inline-flex"
+                  />
                 </div>
                 {subtitle && (
                   <p className="hidden truncate text-xs text-slate-500 sm:block">{subtitle}</p>

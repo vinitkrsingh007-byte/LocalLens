@@ -6,12 +6,16 @@ export default function SellerCard({
   seller,
   selected = false,
   enquirySent = false,
+  submitting = false,
   onSelect,
   onEnquire,
   onCall,
   className = '',
 }) {
   if (!seller) return null;
+
+  const hasDistance = typeof seller.distanceKm === 'number' && !Number.isNaN(seller.distanceKm);
+  const rating = typeof seller.rating === 'number' ? seller.rating : 0;
 
   return (
     <div
@@ -27,7 +31,7 @@ export default function SellerCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={seller.type} showDot={false} />
-            <StatusBadge status={seller.availability} />
+            <StatusBadge status={seller.availability || 'active'} />
             {seller.verified && (
               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
@@ -39,14 +43,20 @@ export default function SellerCard({
           <h3 className="mt-2.5 text-base font-bold text-slate-900">{seller.name}</h3>
           <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-500" />
-            <span className="truncate">{seller.address}</span>
+            <span className="truncate">{seller.address || seller.city || 'Location pending'}</span>
           </p>
         </div>
 
         <div className="text-right">
-          <span className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">
-            {formatDistance(seller.distanceKm)}
-          </span>
+          {hasDistance ? (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">
+              {formatDistance(seller.distanceKm)}
+            </span>
+          ) : seller.city ? (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">
+              {seller.city}
+            </span>
+          ) : null}
           {seller.estimatedPrice && (
             <p className="mt-1.5 text-sm font-bold text-slate-900">
               {formatCurrency(seller.estimatedPrice)}
@@ -59,14 +69,18 @@ export default function SellerCard({
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 pt-3.5 text-xs text-slate-500">
-        <span className="inline-flex items-center gap-1 font-medium text-slate-700">
-          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-          {seller.rating.toFixed(1)}
-          <span className="font-normal text-slate-400">({seller.reviewCount})</span>
-        </span>
+        {rating > 0 ? (
+          <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+            {rating.toFixed(1)}
+            <span className="font-normal text-slate-400">({seller.reviewCount || 0})</span>
+          </span>
+        ) : (
+          <span className="text-xs text-slate-400">New shop</span>
+        )}
         <span className="inline-flex items-center gap-1">
           <Clock className="h-3.5 w-3.5 text-slate-400" />
-          {seller.openHours}
+          {seller.openHours || 'Hours not set'}
         </span>
         {seller.minOrder && (
           <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
@@ -84,7 +98,7 @@ export default function SellerCard({
                 e.stopPropagation();
                 onEnquire(seller);
               }}
-              disabled={enquirySent || seller.availability === 'out_of_stock'}
+              disabled={enquirySent || submitting || seller.availability === 'out_of_stock'}
               className={cn(
                 'flex-1 sm:flex-none',
                 enquirySent
@@ -100,7 +114,11 @@ export default function SellerCard({
               ) : (
                 <>
                   <Send className="h-4 w-4" />
-                  {seller.availability === 'out_of_stock' ? 'Out of Stock' : 'Ask Availability'}
+                  {submitting
+                    ? 'Sending...'
+                    : seller.availability === 'out_of_stock'
+                      ? 'Out of Stock'
+                      : 'Ask Availability'}
                 </>
               )}
             </button>

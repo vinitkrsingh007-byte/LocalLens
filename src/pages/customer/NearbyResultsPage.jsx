@@ -1,68 +1,129 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, Search, SlidersHorizontal, MapPin } from 'lucide-react';
+import { Camera, Search, SlidersHorizontal, RefreshCw, Store } from 'lucide-react';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import SellerCard from '../../components/SellerCard';
 import MapPlaceholder from '../../components/MapPlaceholder';
 import EmptyState from '../../components/EmptyState';
+import LoadingState from '../../components/LoadingState';
 import StatusBadge from '../../components/StatusBadge';
-import { SAMPLE_SELLERS, SAMPLE_PRODUCTS } from '../../data/mockData';
+import { SAMPLE_PRODUCTS } from '../../data/mockData';
+import { shopsService, enquiryService } from '../../services/discoveryService';
 import { useLocalLens } from '../../hooks/useLocalLensState';
+import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { formatCurrency, cn } from '../../utils/formatters';
 
 export default function NearbyResultsPage() {
-  const { selectedProduct, setSelectedProduct, sentEnquirySellerIds, markEnquirySent } =
-    useLocalLens();
+  const { user } = useAuth();
+  const { selectedProduct, setSelectedProduct } = useLocalLens();
   const { showToast } = useToast();
 
-  const [sellerType, setSellerType] = useState('all'); // 'all' | 'retailer' | 'wholesaler'
-  const [availabilityFilter, setAvailabilityFilter] = useState('all'); // 'all' | 'in_stock' | 'low_stock'
-  const [maxDistance, setMaxDistance] = useState(5);
+  const [shops, setShops] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [sentShopIds, setSentShopIds] = useState([]);
+  const [submittingShopId, setSubmittingShopId] = useState(null);
+
+  const [sellerType, setSellerType] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedSellerId, setSelectedSellerId] = useState(SAMPLE_SELLERS[0].id);
+  const [quantity, setQuantity] = useState(1);
+  const [note, setNote] = useState('');
+  const [selectedSellerId, setSelectedSellerId] = useState(null);
 
   const product = selectedProduct || SAMPLE_PRODUCTS[0];
 
+  const fetchShops = useCallback(async () => {
+    try {
+      setLoading(true);
+      setLoadError('');
+      const activeShops = await shopsService.listActiveShops();
+      setShops(activeShops);
+      if (activeShops.length > 0) {
+        setSelectedSellerId((prev) => prev || activeShops[0].id);
+      }
+      if (user?.id) {
+        const myEnquiries = await enquiryService.listCustomerEnquiries(user.id);
+        const alreadySent = myEnquiries
+          .filter((e) => e.productName === product.name && e.status !== 'cancelled')
+          .map((e) => e.shopId);
+        setSentShopIds(alreadySent);
+      }
+    } catch (err) {
+      setLoadError(err?.message || 'Unable to load active shops.');
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.id, product.name]);
+
+  useEffect(() => {
+    fetchShops();
+  }, [fetchShops]);
+
   const filteredSellers = useMemo(() => {
-    return SAMPLE_SELLERS.filter((seller) => {
+    return shops.filter((seller) => {
       if (sellerType !== 'all' && seller.type !== sellerType) return false;
-      if (availabilityFilter === 'in_stock' && seller.availability !== 'in_stock') return false;
-      if (availabilityFilter === 'available' && seller.availability === 'out_of_stock') return false;
-      if (seller.distanceKm > maxDistance) return false;
       if (
         searchTerm.trim() &&
-        !`${seller.name} ${seller.address} ${seller.type}`
+        !`${seller.name} ${seller.address} ${seller.city} ${seller.category} ${seller.type}`
           .toLowerCase()
           .includes(searchTerm.trim().toLowerCase())
       ) {
         return false;
       }
       return true;
-    }).sort((a, b) => a.distanceKm - b.distanceKm);
-  }, [sellerType, availabilityFilter, maxDistance, searchTerm]);
-
-  const handleEnquire = (seller) => {
-    markEnquirySent(seller.id);
-    showToast({
-      title: `Enquiry sent to ${seller.name}`,
-      description: `Asking availability for ${product.name}. Live replies connect in Phase 2.`,
-      tone: 'success',
     });
+  }, [shops, sellerType, searchTerm]);
+
+  const handleEnquire = async (seller) => {
+    if (!user?.id) {
+      showToast({
+        title: 'Sign in required',
+        description: 'Please sign in as a customer to send an enquiry.',
+        tone: 'info',
+      });
+      return;
+    }
+    try {
+      setSubmittingShopId(seller.id);
+      await enquiryService.createEnquiry({
+        customerId: user.id,
+        shopId: seller.id,
+        productName: product.name,
+        description: product.description || '',
+        category: product.category || '',
+        sku: product.sku || '',
+        quantity,
+        customerMessage: note,
+        locationText: seller.city || '',
+      });
+      setSentShopIds((prev) => (prev.includes(seller.id) ? prev : [...prev, seller.id]));
+      showToast({
+        title: `Enquiry sent to ${seller.name}`,
+        description: 'Your contact info stays private until the seller replies YES.',
+        tone: 'success',
+      });
+    } catch (err) {
+      showToast({
+        title: 'Enquiry failed',
+        description: err?.message || 'Could not send enquiry.',
+        tone: 'error',
+      });
+    } finally {
+      setSubmittingShopId(null);
+    }
   };
 
   const handleCall = (seller) => {
     showToast({
-      title: `Contact ${seller.name}`,
-      description: `Phone: ${seller.phone} (sample number)`,
+      title: seller.name,
+      description: seller.phone ? `Phone: ${seller.phone}` : 'No public phone listed.',
       tone: 'info',
     });
   };
 
   const resetFilters = () => {
     setSellerType('all');
-    setAvailabilityFilter('all');
-    setMaxDistance(5);
     setSearchTerm('');
   };
 
@@ -70,9 +131,28 @@ export default function NearbyResultsPage() {
     <DashboardLayout
       role="customer"
       title="Nearby Sellers"
-      subtitle="Retailers and wholesalers matched around Indiranagar"
+      subtitle="Live active retailers and wholesalers from Supabase"
+      actions={
+        <div className="ml-auto">
+          <button
+            type="button"
+            onClick={fetchShops}
+            disabled={loading}
+            className="btn-secondary py-2 text-xs"
+          >
+            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
+            Refresh Shops
+          </button>
+        </div>
+      }
     >
-      {/* Active Matched Product Banner */}
+      {loadError && (
+        <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {loadError}
+        </div>
+      )}
+
+      {/* Active Product & Enquiry Details Banner */}
       <section className="card mb-6 p-4 sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
@@ -85,14 +165,16 @@ export default function NearbyResultsPage() {
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge status="sample" label="Matched Product" />
+                <StatusBadge status="sample" label="Selected Product" />
                 <span className="text-xs text-slate-500">{product.category}</span>
               </div>
               <h2 className="mt-1 truncate text-lg font-bold text-slate-900">{product.name}</h2>
-              <p className="text-xs text-slate-500">
-                Est. local range {formatCurrency(product.priceRange.min)} –{' '}
-                {formatCurrency(product.priceRange.max)}
-              </p>
+              {product.priceRange && (
+                <p className="text-xs text-slate-500">
+                  Est. local range {formatCurrency(product.priceRange.min)} –{' '}
+                  {formatCurrency(product.priceRange.max)}
+                </p>
+              )}
             </div>
           </div>
 
@@ -103,7 +185,7 @@ export default function NearbyResultsPage() {
                 const found = SAMPLE_PRODUCTS.find((p) => p.id === e.target.value);
                 if (found) setSelectedProduct(found);
               }}
-              aria-label="Switch sample product"
+              aria-label="Switch product"
               className="input-field w-auto py-2 text-xs font-medium"
             >
               {SAMPLE_PRODUCTS.map((p) => (
@@ -116,6 +198,32 @@ export default function NearbyResultsPage() {
               <Camera className="h-4 w-4" />
               New Scan
             </Link>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-600">Quantity</label>
+            <input
+              type="number"
+              min="1"
+              max="10000"
+              value={quantity}
+              onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+              className="input-field py-2 text-xs"
+            />
+          </div>
+          <div className="sm:col-span-3">
+            <label className="mb-1 block text-xs font-medium text-slate-600">
+              Optional message sent with enquiry
+            </label>
+            <input
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g., Looking for black color for pickup today evening"
+              className="input-field py-2 text-xs"
+            />
           </div>
         </div>
       </section>
@@ -147,28 +255,6 @@ export default function NearbyResultsPage() {
                 {tab.label}
               </button>
             ))}
-
-            <select
-              value={availabilityFilter}
-              onChange={(e) => setAvailabilityFilter(e.target.value)}
-              aria-label="Filter by availability"
-              className="input-field ml-0 w-auto py-1.5 text-xs sm:ml-2"
-            >
-              <option value="all">All availability</option>
-              <option value="in_stock">In stock only</option>
-              <option value="available">In &amp; low stock</option>
-            </select>
-
-            <select
-              value={maxDistance}
-              onChange={(e) => setMaxDistance(Number(e.target.value))}
-              aria-label="Maximum distance"
-              className="input-field w-auto py-1.5 text-xs"
-            >
-              <option value={2}>Within 2 km</option>
-              <option value={5}>Within 5 km</option>
-              <option value={10}>Within 10 km</option>
-            </select>
           </div>
 
           <div className="relative w-full lg:w-64">
@@ -177,7 +263,7 @@ export default function NearbyResultsPage() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Filter shop or street..."
+              placeholder="Filter shop or city..."
               className="input-field py-2 pl-9 text-xs"
             />
           </div>
@@ -187,23 +273,24 @@ export default function NearbyResultsPage() {
       {/* Main Split: Seller List + Map Placeholder */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-7">
-          <div className="flex items-center justify-between px-0.5 text-xs text-slate-500">
-            <span>
-              Showing <strong className="font-semibold text-slate-900">{filteredSellers.length}</strong>{' '}
-              nearby {filteredSellers.length === 1 ? 'seller' : 'sellers'}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <MapPin className="h-3.5 w-3.5 text-brand-500" />
-              Sorted by distance
-            </span>
-          </div>
-
-          {filteredSellers.length === 0 ? (
+          {loading ? (
+            <LoadingState
+              title="Loading active sellers..."
+              description="Fetching approved local shops from Supabase."
+            />
+          ) : filteredSellers.length === 0 ? (
             <EmptyState
-              title="No matching sellers found"
-              description="Try widening your distance radius or clearing the active filters."
-              actionLabel="Reset Filters"
-              onAction={resetFilters}
+              icon={Store}
+              title={
+                shops.length === 0 ? 'No active shops yet' : 'No matching sellers found'
+              }
+              description={
+                shops.length === 0
+                  ? 'Approve a seller shop from the Admin dashboard so customers can discover it and send enquiries.'
+                  : 'Try clearing your search or switching seller type.'
+              }
+              actionLabel={shops.length === 0 ? 'Refresh' : 'Reset Filters'}
+              onAction={shops.length === 0 ? fetchShops : resetFilters}
             />
           ) : (
             filteredSellers.map((seller) => (
@@ -211,7 +298,8 @@ export default function NearbyResultsPage() {
                 key={seller.id}
                 seller={seller}
                 selected={selectedSellerId === seller.id}
-                enquirySent={sentEnquirySellerIds.includes(seller.id)}
+                enquirySent={sentShopIds.includes(seller.id)}
+                submitting={submittingShopId === seller.id}
                 onSelect={(s) => setSelectedSellerId(s.id)}
                 onEnquire={handleEnquire}
                 onCall={handleCall}
@@ -229,27 +317,21 @@ export default function NearbyResultsPage() {
                 setSelectedSellerId(s.id);
                 showToast({
                   title: s.name,
-                  description: `${s.type === 'wholesaler' ? 'Wholesaler' : 'Retailer'} · ${s.distanceKm.toFixed(1)} km away`,
+                  description: `${s.type === 'wholesaler' ? 'Wholesaler' : 'Retailer'}${s.city ? ` · ${s.city}` : ''}`,
                   tone: 'info',
                 });
               }}
-              radiusKm={maxDistance}
+              radiusKm={5}
             />
 
             <div className="card mt-4 p-4">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Retailer vs Wholesaler
+                Privacy Protection
               </h4>
-              <div className="mt-3 space-y-2.5 text-xs text-slate-600">
-                <div className="flex items-start gap-2.5">
-                  <StatusBadge status="retailer" showDot={false} />
-                  <span>Best for single-unit walk-in purchases and immediate pickup.</span>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <StatusBadge status="wholesaler" showDot={false} />
-                  <span>Best for multi-unit bulk orders; MOQ tags show minimum quantity.</span>
-                </div>
-              </div>
+              <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                Your phone number and email are kept hidden when you send an enquiry. They are
+                shared only after an active seller replies <strong>YES, Available</strong>.
+              </p>
             </div>
           </div>
         </div>

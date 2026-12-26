@@ -1,18 +1,52 @@
-import { useState, useMemo } from 'react';
-import { Search, Inbox, CheckCircle2 } from 'lucide-react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import { Search, Inbox, CheckCircle2, RefreshCw } from 'lucide-react';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import EnquiryCard from '../../components/EnquiryCard';
 import EmptyState from '../../components/EmptyState';
-import { useLocalLens } from '../../hooks/useLocalLensState';
+import LoadingState from '../../components/LoadingState';
+import { shopsService, enquiryService } from '../../services/discoveryService';
+import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { cn } from '../../utils/formatters';
 
 export default function SellerEnquiriesPage() {
-  const { enquiries, respondToEnquiry } = useLocalLens();
+  const { user } = useAuth();
   const { showToast } = useToast();
 
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'confirmed' | 'unavailable'
+  const [shop, setShop] = useState(null);
+  const [enquiries, setEnquiries] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [respondingId, setRespondingId] = useState(null);
+  const [contactsByEnquiry, setContactsByEnquiry] = useState({});
+  const [revealingId, setRevealingId] = useState(null);
+
+  const [statusFilter, setStatusFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
+
+  const fetchData = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      setLoading(true);
+      setLoadError('');
+      const myShop = await shopsService.getMyShop(user.id);
+      setShop(myShop);
+      if (myShop?.id) {
+        const list = await enquiryService.listSellerEnquiries(myShop.id);
+        setEnquiries(list);
+      } else {
+        setEnquiries([]);
+      }
+    } catch (err) {
+      setLoadError(err?.message || 'Unable to load enquiries.');
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   const counts = useMemo(
     () => ({
@@ -29,7 +63,7 @@ export default function SellerEnquiriesPage() {
       if (statusFilter !== 'all' && e.status !== statusFilter) return false;
       if (
         searchTerm.trim() &&
-        !`${e.id} ${e.productName} ${e.customerName} ${e.sku}`
+        !`${e.shortId} ${e.productName} ${e.sku} ${e.category}`
           .toLowerCase()
           .includes(searchTerm.trim().toLowerCase())
       ) {
@@ -39,13 +73,60 @@ export default function SellerEnquiriesPage() {
     });
   }, [enquiries, statusFilter, searchTerm]);
 
-  const handleRespond = (enquiryId, status, note) => {
-    respondToEnquiry(enquiryId, status, note);
-    showToast({
-      title: status === 'confirmed' ? 'Availability confirmed (YES)' : 'Marked unavailable (NO)',
-      description: `Customer enquiry ${enquiryId} updated in UI preview.`,
-      tone: status === 'confirmed' ? 'success' : 'info',
-    });
+  const handleRespond = async (enquiryId, decision, note, quotedPrice) => {
+    if (!shop?.id || !user?.id) return;
+    const availability = decision === 'confirmed';
+    try {
+      setRespondingId(enquiryId);
+      await enquiryService.respondToEnquiry({
+        enquiryId,
+        shopId: shop.id,
+        respondedBy: user.id,
+        availability,
+        quotedPrice,
+        sellerNote: note,
+      });
+      await fetchData();
+      showToast({
+        title: availability ? 'Availability confirmed (YES)' : 'Marked unavailable (NO)',
+        description: availability
+          ? 'You can now view the customer contact details.'
+          : 'Enquiry marked unavailable.',
+        tone: availability ? 'success' : 'info',
+      });
+    } catch (err) {
+      showToast({
+        title: 'Reply failed',
+        description: err?.message || 'Could not save response.',
+        tone: 'error',
+      });
+    } finally {
+      setRespondingId(null);
+    }
+  };
+
+  const handleRevealContact = async (enquiryId) => {
+    try {
+      setRevealingId(enquiryId);
+      const contact = await enquiryService.getConfirmedContact(enquiryId);
+      if (!contact) {
+        showToast({
+          title: 'Contact unavailable',
+          description: 'Customer contact unlocks only after confirming YES on an active shop.',
+          tone: 'info',
+        });
+        return;
+      }
+      setContactsByEnquiry((prev) => ({ ...prev, [enquiryId]: contact }));
+    } catch (err) {
+      showToast({
+        title: 'Could not load contact',
+        description: err?.message || 'Unable to retrieve confirmed contact.',
+        tone: 'error',
+      });
+    } finally {
+      setRevealingId(null);
+    }
   };
 
   const tabs = [
@@ -59,8 +140,27 @@ export default function SellerEnquiriesPage() {
     <DashboardLayout
       role="seller"
       title="Seller Enquiries"
-      subtitle="Review product photos, customer notes, and confirm stock availability"
+      subtitle="Review assigned enquiries, send quotes, and confirm availability"
+      actions={
+        <div className="ml-auto">
+          <button
+            type="button"
+            onClick={fetchData}
+            disabled={loading}
+            className="btn-secondary py-2 text-xs"
+          >
+            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
+            Refresh
+          </button>
+        </div>
+      }
     >
+      {loadError && (
+        <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {loadError}
+        </div>
+      )}
+
       {/* Filters */}
       <div className="card mb-6 p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -99,7 +199,7 @@ export default function SellerEnquiriesPage() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search product, SKU, or buyer..."
+              placeholder="Search product, SKU, or ID..."
               className="input-field py-2 pl-9 text-xs"
             />
           </div>
@@ -107,17 +207,34 @@ export default function SellerEnquiriesPage() {
       </div>
 
       {/* Enquiry Cards */}
-      {filtered.length === 0 ? (
+      {loading ? (
+        <LoadingState
+          title="Loading enquiries..."
+          description="Fetching enquiries assigned to your shop from Supabase."
+        />
+      ) : filtered.length === 0 ? (
         <EmptyState
           icon={statusFilter === 'pending' ? CheckCircle2 : Inbox}
           title={
-            statusFilter === 'pending' ? 'No pending enquiries' : 'No matching enquiries found'
+            enquiries.length === 0
+              ? 'No enquiries received yet'
+              : statusFilter === 'pending'
+                ? 'No pending enquiries'
+                : 'No matching enquiries found'
           }
-          description="Try switching status tabs or clearing your search query."
-          actionLabel="Show All Enquiries"
+          description={
+            enquiries.length === 0
+              ? 'Customer enquiries assigned to your active shop will appear here.'
+              : 'Try switching status tabs or clearing your search query.'
+          }
+          actionLabel={enquiries.length === 0 ? 'Refresh' : 'Show All Enquiries'}
           onAction={() => {
-            setStatusFilter('all');
-            setSearchTerm('');
+            if (enquiries.length === 0) {
+              fetchData();
+            } else {
+              setStatusFilter('all');
+              setSearchTerm('');
+            }
           }}
         />
       ) : (
@@ -127,7 +244,13 @@ export default function SellerEnquiriesPage() {
               key={enquiry.id}
               enquiry={enquiry}
               showImage
+              responding={respondingId === enquiry.id}
+              contactInfo={contactsByEnquiry[enquiry.id] || null}
+              revealingContact={revealingId === enquiry.id}
               onRespond={handleRespond}
+              onRevealContact={
+                enquiry.status === 'confirmed' ? handleRevealContact : undefined
+              }
             />
           ))}
         </div>
