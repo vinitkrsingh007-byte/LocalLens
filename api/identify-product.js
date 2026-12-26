@@ -29,8 +29,15 @@ async function verifySupabaseBearer(req) {
     ''
   ).trim();
 
-  // If server-side Supabase env vars aren't configured, fail open only in non-prod
+  // In production, fail closed if Supabase auth verification vars are missing
   if (!supabaseUrl || !supabaseAnonKey) {
+    if (process.env.VERCEL_ENV === 'production') {
+      return {
+        ok: false,
+        status: 503,
+        error: 'Server authentication configuration is incomplete.',
+      };
+    }
     return { ok: true, skipped: true };
   }
 
