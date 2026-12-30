@@ -111,6 +111,8 @@ export default defineConfig(({ mode }) => {
           // Basic app-shell caching for static build assets only
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           cleanupOutdatedCaches: true,
+          skipWaiting: true,
+          clientsClaim: true,
           // Preserve React Router client-side routes in standalone/offline mode
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//],

@@ -216,14 +216,14 @@ export default function MapPlaceholder({
       {/* Real Interactive Leaflet Map */}
       <div className="relative h-80 w-full bg-[#F1F5F9]">
         <div ref={containerRef} className="z-0 h-full w-full" />
-
-        {mappedSellers.length === 0 && !userCoords && (
-          <div className="pointer-events-none absolute inset-x-3 bottom-3 z-[400] rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2 text-center text-[11px] text-slate-600 shadow-sm backdrop-blur-sm">
-            No store pins yet — sellers can tap <strong>Use Current GPS Location</strong> in their
-            Shop Info to appear on this map.
-          </div>
-        )}
       </div>
+
+      {mappedSellers.length === 0 && !userCoords && (
+        <div className="border-t border-slate-100 bg-brand-50/50 px-4 py-2 text-center text-[11px] text-slate-600">
+          No store pins yet — sellers can tap <strong>Use Current GPS</strong> in Shop Info to
+          appear on this map.
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-[11px] text-slate-500">
         <div className="flex items-center gap-3">
