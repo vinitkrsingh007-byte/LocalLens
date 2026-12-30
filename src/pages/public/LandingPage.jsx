@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Camera,
@@ -12,13 +12,24 @@ import {
   Clock,
   CheckCheck,
   Building2,
-  Sparkles,
   ScanLine,
 } from 'lucide-react';
 import PublicLayout from '../../layouts/PublicLayout';
-import StatusBadge from '../../components/StatusBadge';
+import MapPlaceholder from '../../components/MapPlaceholder';
 import { SAMPLE_PRODUCTS } from '../../data/mockData';
+import { shopsService } from '../../services/discoveryService';
 import { useLocalLens } from '../../hooks/useLocalLensState';
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(2));
+}
 
 const HOW_IT_WORKS = [
   {
@@ -102,6 +113,64 @@ export default function LandingPage() {
   const navigate = useNavigate();
   const { setSelectedProduct } = useLocalLens();
 
+  const [liveShops, setLiveShops] = useState([]);
+  const [selectedShopId, setSelectedShopId] = useState(null);
+  const [userCoords, setUserCoords] = useState(null);
+  const [locating, setLocating] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    shopsService
+      .listActiveShops()
+      .then((rows) => {
+        if (!active) return;
+        setLiveShops(rows);
+        if (rows.length > 0) setSelectedShopId(rows[0].id);
+      })
+      .catch(() => {
+        // Keep landing map clean if Supabase is offline or unconfigured
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const shopsWithDistance = useMemo(() => {
+    return liveShops.map((shop) => {
+      if (
+        userCoords &&
+        shop.latitude != null &&
+        shop.longitude != null &&
+        Number.isFinite(Number(shop.latitude)) &&
+        Number.isFinite(Number(shop.longitude))
+      ) {
+        return {
+          ...shop,
+          distanceKm: haversineKm(
+            userCoords.lat,
+            userCoords.lng,
+            Number(shop.latitude),
+            Number(shop.longitude)
+          ),
+        };
+      }
+      return shop;
+    });
+  }, [liveShops, userCoords]);
+
+  const handleLocateMe = () => {
+    if (!navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setLocating(false);
+      },
+      () => setLocating(false),
+      { enableHighAccuracy: false, timeout: 8000 }
+    );
+  };
+
   useEffect(() => {
     if (location.hash) {
       const id = location.hash.replace('#', '');
@@ -170,103 +239,45 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Clean Product Discovery Preview Card */}
+            {/* Live Interactive Store Map right on the first screen */}
             <div className="lg:col-span-6">
-              <div className="rounded-3xl border border-slate-200/80 bg-white/80 p-3 shadow-elevated backdrop-blur-sm sm:p-4">
-                <div className="rounded-2xl border border-slate-200/70 bg-white p-4 sm:p-5">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-                        <Sparkles className="h-4 w-4" />
-                      </span>
-                      Visual Match Preview
-                    </div>
-                    <StatusBadge status="active" label="Gemini Vision" />
+              <div className="rounded-3xl border border-slate-200/80 bg-white/85 p-3 shadow-elevated backdrop-blur-sm sm:p-4">
+                <MapPlaceholder
+                  sellers={shopsWithDistance}
+                  selectedId={selectedShopId}
+                  userCoords={userCoords}
+                  onLocateMe={handleLocateMe}
+                  locating={locating}
+                  onSelectSeller={(shop) => setSelectedShopId(shop.id)}
+                  radiusKm={5}
+                />
+
+                {/* Compact quick actions under map */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {SAMPLE_PRODUCTS.slice(0, 3).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handlePreviewProduct(item)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-brand-300 hover:text-brand-700"
+                      >
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          className="h-4 w-4 rounded-sm object-contain"
+                        />
+                        {item.category}
+                      </button>
+                    ))}
                   </div>
-
-                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-12">
-                    <div className="overflow-hidden rounded-xl bg-[#F4F5F7] sm:col-span-5">
-                      <img
-                        src={SAMPLE_PRODUCTS[0].image}
-                        alt={SAMPLE_PRODUCTS[0].name}
-                        className="h-40 w-full object-contain p-3 sm:h-full"
-                      />
-                    </div>
-                    <div className="flex flex-col justify-between sm:col-span-7">
-                      <div>
-                        <span className="inline-flex items-center rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700">
-                          97% visual match
-                        </span>
-                        <h3 className="mt-2 text-base font-bold text-slate-900">
-                          {SAMPLE_PRODUCTS[0].name}
-                        </h3>
-                        <p className="mt-1 text-xs text-slate-500">
-                          6 nearby shops matched within 5 km
-                        </p>
-                      </div>
-
-                      <div className="mt-4 space-y-2">
-                        <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
-                          <div>
-                            <p className="text-xs font-semibold text-slate-900">
-                              Verma Electronics Hub
-                            </p>
-                            <p className="text-[11px] text-slate-500">Retailer · 0.8 km</p>
-                          </div>
-                          <StatusBadge status="in_stock" label="In Stock" />
-                        </div>
-                        <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
-                          <div>
-                            <p className="text-xs font-semibold text-slate-900">
-                              Metro Tech Wholesale
-                            </p>
-                            <p className="text-[11px] text-slate-500">Wholesaler · 3.4 km</p>
-                          </div>
-                          <StatusBadge status="confirmed" label="YES" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                    <span className="text-xs text-slate-500">
-                      Click any sample item below to preview nearby results
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handlePreviewProduct(SAMPLE_PRODUCTS[0])}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"
-                    >
-                      Open results view
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Quick sample strip */}
-                <div className="mt-3 grid grid-cols-3 gap-2.5">
-                  {SAMPLE_PRODUCTS.slice(1, 4).map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handlePreviewProduct(item)}
-                      className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white p-2 text-left transition-all hover:border-brand-300 hover:shadow-card"
-                    >
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        className="h-9 w-9 shrink-0 rounded-lg bg-[#F4F5F7] object-contain p-1"
-                      />
-                      <span className="min-w-0">
-                        <span className="block truncate text-[11px] font-semibold text-slate-800">
-                          {item.category}
-                        </span>
-                        <span className="block text-[10px] text-slate-400">
-                          {item.nearbyCount} shops
-                        </span>
-                      </span>
-                    </button>
-                  ))}
+                  <Link
+                    to="/customer/results"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"
+                  >
+                    Full map &amp; filters
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
                 </div>
               </div>
             </div>
