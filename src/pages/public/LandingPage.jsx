@@ -121,57 +121,59 @@ export default function LandingPage() {
     <PublicLayout>
       {/* HERO SECTION */}
       <section className="relative overflow-hidden border-b border-slate-200/70 bg-white">
-        <div className="mx-auto max-w-7xl px-4 pb-16 pt-12 sm:px-6 sm:pb-24 sm:pt-20 lg:px-8">
+        <div className="bg-dot-subtle pointer-events-none absolute inset-0 opacity-60 [mask-image:radial-gradient(ellipse_at_top_center,black_30%,transparent_75%)]" />
+        <div className="relative mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 sm:pb-24 sm:pt-16 lg:px-8">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
             <div className="lg:col-span-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-brand-200/80 bg-brand-50 px-3.5 py-1.5 text-xs font-semibold text-brand-700">
-                <MapPin className="h-3.5 w-3.5 text-brand-600" />
+              <div className="inline-flex items-center gap-2 rounded-full border border-brand-200/80 bg-brand-50/90 px-3.5 py-1.5 text-xs font-semibold text-brand-700 shadow-sm">
+                <span className="h-1.5 w-1.5 rounded-full bg-brand-600" />
                 AI-Powered Local Product Discovery
               </div>
 
-              <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
+              <h1 className="mt-6 font-display text-4xl font-extrabold tracking-[-0.035em] text-slate-900 sm:text-5xl lg:text-[58px] lg:leading-[1.04]">
                 Snap any product.
                 <br />
                 Find it <span className="text-brand-600">nearby</span> today.
               </h1>
 
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
-                LocalLens connects shoppers directly with nearby retailers and wholesalers. Upload
-                a photo, discover local shops carrying the item, and get a real YES/NO stock
-                confirmation before you step out.
+              <p className="mt-5 max-w-lg text-base leading-relaxed text-slate-600 sm:text-[17px]">
+                LocalLens connects you directly with verified retailers and wholesalers in your city.
+                Upload a photo, view real stores on the map, and get instant <strong>YES / NO</strong>{' '}
+                stock confirmation before you step out.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Link to="/customer/scan" className="btn-primary px-6 py-3 text-sm">
+              {/* Crisp Airbnb-style action pill */}
+              <div className="mt-8 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                <Link to="/customer/scan" className="btn-primary px-6 py-3.5 text-sm">
                   <Camera className="h-4 w-4" />
-                  Try Product Scan
+                  Scan a Product
                 </Link>
-                <Link to="/signup?role=seller" className="btn-secondary px-6 py-3 text-sm">
+                <Link to="/signup?role=seller" className="btn-dark px-6 py-3.5 text-sm">
                   <Store className="h-4 w-4" />
-                  Join as a Seller
+                  List Your Shop
                 </Link>
               </div>
 
-              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-slate-500">
+              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-slate-100 pt-6 text-xs font-semibold text-slate-500">
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                  Retailers &amp; wholesalers
+                  Live map &amp; GPS distance
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                  Direct YES / NO replies
+                  Privacy-first enquiries
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                  Installable Android PWA
+                  Android PWA ready
                 </span>
               </div>
             </div>
 
             {/* Clean Product Discovery Preview Card */}
             <div className="lg:col-span-6">
-              <div className="rounded-3xl border border-slate-200 bg-[#F8F9FB] p-4 shadow-soft sm:p-6">
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card">
+              <div className="rounded-3xl border border-slate-200/80 bg-white/80 p-3 shadow-elevated backdrop-blur-sm sm:p-4">
+                <div className="rounded-2xl border border-slate-200/70 bg-white p-4 sm:p-5">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                       <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 text-brand-600">

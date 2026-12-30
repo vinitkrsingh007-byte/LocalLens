@@ -14,6 +14,17 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { formatCurrency, cn } from '../../utils/formatters';
 
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(2));
+}
+
 export default function NearbyResultsPage() {
   const { user } = useAuth();
   const { selectedProduct, setSelectedProduct } = useLocalLens();
@@ -30,6 +41,8 @@ export default function NearbyResultsPage() {
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState('');
   const [selectedSellerId, setSelectedSellerId] = useState(null);
+  const [userCoords, setUserCoords] = useState(null);
+  const [locating, setLocating] = useState(false);
 
   const product = selectedProduct || SAMPLE_PRODUCTS[0];
 
@@ -60,20 +73,80 @@ export default function NearbyResultsPage() {
     fetchShops();
   }, [fetchShops]);
 
+  const handleLocateMe = () => {
+    if (!navigator.geolocation) {
+      showToast({
+        title: 'GPS unavailable',
+        description: 'Your browser does not support location access.',
+        tone: 'info',
+      });
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setLocating(false);
+        showToast({
+          title: 'Location found',
+          description: 'Shops are now ranked by real distance from you.',
+          tone: 'success',
+        });
+      },
+      () => {
+        setLocating(false);
+        showToast({
+          title: 'Location denied',
+          description: 'Allow location access to measure distance to local stores.',
+          tone: 'info',
+        });
+      },
+      { enableHighAccuracy: false, timeout: 8000 }
+    );
+  };
+
   const filteredSellers = useMemo(() => {
-    return shops.filter((seller) => {
-      if (sellerType !== 'all' && seller.type !== sellerType) return false;
+    const withDistance = shops.map((seller) => {
       if (
-        searchTerm.trim() &&
-        !`${seller.name} ${seller.address} ${seller.city} ${seller.category} ${seller.type}`
-          .toLowerCase()
-          .includes(searchTerm.trim().toLowerCase())
+        userCoords &&
+        seller.latitude != null &&
+        seller.longitude != null &&
+        Number.isFinite(Number(seller.latitude)) &&
+        Number.isFinite(Number(seller.longitude))
       ) {
-        return false;
+        return {
+          ...seller,
+          distanceKm: haversineKm(
+            userCoords.lat,
+            userCoords.lng,
+            Number(seller.latitude),
+            Number(seller.longitude)
+          ),
+        };
       }
-      return true;
+      return seller;
     });
-  }, [shops, sellerType, searchTerm]);
+
+    return withDistance
+      .filter((seller) => {
+        if (sellerType !== 'all' && seller.type !== sellerType) return false;
+        if (
+          searchTerm.trim() &&
+          !`${seller.name} ${seller.address} ${seller.city} ${seller.category} ${seller.type}`
+            .toLowerCase()
+            .includes(searchTerm.trim().toLowerCase())
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.distanceKm != null && b.distanceKm != null) return a.distanceKm - b.distanceKm;
+        if (a.distanceKm != null) return -1;
+        if (b.distanceKm != null) return 1;
+        return 0;
+      });
+  }, [shops, sellerType, searchTerm, userCoords]);
 
   const handleEnquire = async (seller) => {
     if (!user?.id) {
@@ -313,13 +386,11 @@ export default function NearbyResultsPage() {
             <MapPlaceholder
               sellers={filteredSellers}
               selectedId={selectedSellerId}
+              userCoords={userCoords}
+              onLocateMe={handleLocateMe}
+              locating={locating}
               onSelectSeller={(s) => {
                 setSelectedSellerId(s.id);
-                showToast({
-                  title: s.name,
-                  description: `${s.type === 'wholesaler' ? 'Wholesaler' : 'Retailer'}${s.city ? ` · ${s.city}` : ''}`,
-                  tone: 'info',
-                });
               }}
               radiusKm={5}
             />

@@ -147,8 +147,8 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8F9FB]">
-      <header className="border-b border-slate-200/70 bg-white">
+    <div className="flex min-h-screen flex-col bg-[#F6F7F9]">
+      <header className="border-b border-slate-200/70 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <BrandLogo to="/" />
           <Link to="/login" className="text-sm font-medium text-slate-600 hover:text-slate-900">
@@ -157,11 +157,35 @@ export default function SignupPage() {
         </div>
       </header>
 
-      <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
-        <div className="w-full max-w-xl">
-          <div className="card p-7 sm:p-8">
-            <div className="text-center">
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 items-center justify-center px-4 py-8 sm:px-6 lg:py-12">
+        <div className="grid w-full grid-cols-1 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-elevated lg:grid-cols-12">
+          <div className="hidden flex-col justify-between bg-slate-950 p-10 text-white lg:col-span-4 lg:flex">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-rose-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+                Join LocalLens
+              </span>
+              <h2 className="mt-6 font-display text-3xl font-extrabold leading-tight tracking-tight">
+                {role === 'seller'
+                  ? 'Put your local store on the map.'
+                  : 'Discover stock right around the corner.'}
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-slate-400">
+                {role === 'seller'
+                  ? 'Pin your storefront on OpenStreetMap, publish catalog products for smart search, and reply YES or NO to ready-to-buy shoppers.'
+                  : 'Search products by photo or text, compare retailers and wholesalers nearby, and get real-time availability replies.'}
+              </p>
+            </div>
+            <div className="space-y-2.5 border-t border-white/10 pt-6 text-xs font-medium text-slate-300">
+              <p>✓ Free to join for shoppers &amp; sellers</p>
+              <p>✓ Protected by Row Level Security (RLS)</p>
+              <p>✓ Installable Android PWA</p>
+            </div>
+          </div>
+
+          <div className="p-6 sm:p-9 lg:col-span-8">
+            <div>
+              <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
                 Create your LocalLens account
               </h1>
               <p className="mt-1.5 text-sm text-slate-500">
@@ -411,14 +435,13 @@ export default function SignupPage() {
                 </span>
               </div>
             )}
+            <p className="mt-6 text-center text-sm text-slate-500">
+              Already have an account?{' '}
+              <Link to="/login" className="font-semibold text-brand-600 hover:text-brand-700">
+                Sign in here
+              </Link>
+            </p>
           </div>
-
-          <p className="mt-6 text-center text-sm text-slate-500">
-            Already have an account?{' '}
-            <Link to="/login" className="font-semibold text-brand-600 hover:text-brand-700">
-              Sign in here
-            </Link>
-          </p>
         </div>
       </main>
     </div>

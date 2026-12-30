@@ -249,6 +249,22 @@ export const shopsService = {
       ...(updates.city !== undefined ? { city: updates.city.trim() } : {}),
       ...(updates.openHours !== undefined ? { open_hours: updates.openHours.trim() || null } : {}),
       ...(updates.phone !== undefined ? { phone: updates.phone.trim() || null } : {}),
+      ...(updates.latitude !== undefined
+        ? {
+            latitude:
+              updates.latitude !== '' && updates.latitude !== null && Number.isFinite(Number(updates.latitude))
+                ? Number(updates.latitude)
+                : null,
+          }
+        : {}),
+      ...(updates.longitude !== undefined
+        ? {
+            longitude:
+              updates.longitude !== '' && updates.longitude !== null && Number.isFinite(Number(updates.longitude))
+                ? Number(updates.longitude)
+                : null,
+          }
+        : {}),
       ...(updates.minOrderQty !== undefined
         ? { min_order_qty: updates.minOrderQty ? Number(updates.minOrderQty) : null }
         : {}),

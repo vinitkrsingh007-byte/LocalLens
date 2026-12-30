@@ -21,12 +21,6 @@ const ROLE_META = {
   },
 };
 
-const QUICK_SWITCH = [
-  { role: 'customer', label: 'Customer', to: '/customer/dashboard' },
-  { role: 'seller', label: 'Seller', to: '/seller/dashboard' },
-  { role: 'admin', label: 'Admin', to: '/admin/dashboard' },
-];
-
 export default function Sidebar({
   role = 'customer',
   navItems = [],
@@ -112,34 +106,13 @@ export default function Sidebar({
         })}
       </nav>
 
-      {/* Switch Portal Helper for Phase 1 */}
+      {/* Footer Navigation */}
       <div className="border-t border-slate-100 p-4">
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          Switch UI View
-        </p>
-        <div className="grid grid-cols-3 gap-1.5">
-          {QUICK_SWITCH.map((item) => (
-            <Link
-              key={item.role}
-              to={item.to}
-              onClick={onCloseMobile}
-              className={cn(
-                'rounded-lg px-2 py-1.5 text-center text-xs font-medium transition-colors',
-                role === item.role
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
-              )}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </div>
-
         <Link
           to="/"
-          className="mt-3 flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+          className="flex items-center justify-between rounded-xl border border-slate-200/90 bg-slate-50/70 px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900"
         >
-          <span>Back to Landing Page</span>
+          <span>Home &amp; Discovery</span>
           <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
         </Link>
       </div>

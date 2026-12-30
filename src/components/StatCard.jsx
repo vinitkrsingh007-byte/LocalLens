@@ -11,31 +11,36 @@ export default function StatCard({
   className = '',
 }) {
   const accentStyles = {
-    brand: 'bg-brand-50 text-brand-600',
-    slate: 'bg-slate-100 text-slate-700',
-    emerald: 'bg-emerald-50 text-emerald-600',
-    amber: 'bg-amber-50 text-amber-600',
+    brand: 'bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-200/60',
+    slate: 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200/70',
+    emerald: 'bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200/60',
+    amber: 'bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-200/60',
   };
 
   const trendStyles = {
-    positive: 'bg-emerald-50 text-emerald-700',
-    negative: 'bg-rose-50 text-rose-700',
-    neutral: 'bg-slate-100 text-slate-600',
+    positive: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/60',
+    negative: 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200/60',
+    neutral: 'bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200/60',
   };
 
   return (
-    <div className={cn('card p-5 transition-shadow duration-150 hover:shadow-soft', className)}>
+    <div
+      className={cn(
+        'card group p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300/80 hover:shadow-card-hover',
+        className
+      )}
+    >
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium text-slate-500">{label}</p>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+          <p className="mt-2 font-display text-3xl font-extrabold tracking-tight text-slate-900">
             {value}
           </p>
         </div>
         {Icon && (
           <div
             className={cn(
-              'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
+              'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105',
               accentStyles[accent] || accentStyles.brand
             )}
           >
@@ -44,11 +49,11 @@ export default function StatCard({
         )}
       </div>
       {(trend || sublabel) && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+        <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs">
           {trend && (
             <span
               className={cn(
-                'inline-flex items-center rounded-full px-2 py-0.5 font-semibold',
+                'inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold',
                 trendStyles[trendTone] || trendStyles.neutral
               )}
             >

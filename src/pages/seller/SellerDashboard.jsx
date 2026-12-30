@@ -48,7 +48,10 @@ export default function SellerDashboard() {
     city: '',
     openHours: '',
     phone: '',
+    latitude: '',
+    longitude: '',
   });
+  const [pinningGps, setPinningGps] = useState(false);
 
   const [newShopForm, setNewShopForm] = useState({
     shopName: '',
@@ -150,8 +153,46 @@ export default function SellerDashboard() {
       city: shop.city || '',
       openHours: shop.openHours === 'Hours not set' ? '' : shop.openHours || '',
       phone: shop.phone || '',
+      latitude: shop.latitude != null ? String(shop.latitude) : '',
+      longitude: shop.longitude != null ? String(shop.longitude) : '',
     });
     setEditingShop(true);
+  };
+
+  const handleUseCurrentShopLocation = () => {
+    if (!navigator.geolocation) {
+      showToast({
+        title: 'GPS unavailable',
+        description: 'Your browser does not support location access.',
+        tone: 'info',
+      });
+      return;
+    }
+    setPinningGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setDraft((p) => ({
+          ...p,
+          latitude: pos.coords.latitude.toFixed(6),
+          longitude: pos.coords.longitude.toFixed(6),
+        }));
+        setPinningGps(false);
+        showToast({
+          title: 'Map pin captured',
+          description: 'Click Save to make your store visible on the LocalLens map.',
+          tone: 'success',
+        });
+      },
+      () => {
+        setPinningGps(false);
+        showToast({
+          title: 'Location permission denied',
+          description: 'Allow location access or type latitude/longitude manually.',
+          tone: 'info',
+        });
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
   };
 
   const handleSaveShop = async () => {
@@ -540,6 +581,38 @@ export default function SellerDashboard() {
                           className="input-field py-2 text-xs"
                         />
                       </div>
+                      <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-slate-700">Map Pin Location</span>
+                          <button
+                            type="button"
+                            disabled={pinningGps}
+                            onClick={handleUseCurrentShopLocation}
+                            className="inline-flex items-center gap-1 rounded-md bg-brand-50 px-2 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-100 disabled:opacity-60"
+                          >
+                            <MapPin className="h-3 w-3" />
+                            {pinningGps ? 'Locating...' : 'Use Current GPS'}
+                          </button>
+                        </div>
+                        <div className="mt-2 grid grid-cols-2 gap-2">
+                          <input
+                            type="number"
+                            step="any"
+                            placeholder="Latitude"
+                            value={draft.latitude}
+                            onChange={(e) => setDraft((p) => ({ ...p, latitude: e.target.value }))}
+                            className="input-field py-1.5 text-[11px]"
+                          />
+                          <input
+                            type="number"
+                            step="any"
+                            placeholder="Longitude"
+                            value={draft.longitude}
+                            onChange={(e) => setDraft((p) => ({ ...p, longitude: e.target.value }))}
+                            className="input-field py-1.5 text-[11px]"
+                          />
+                        </div>
+                      </div>
                       <div className="flex items-center gap-2 pt-1">
                         <button
                           type="button"
@@ -569,7 +642,18 @@ export default function SellerDashboard() {
                       </div>
                       <div className="flex items-start gap-2.5 text-xs text-slate-600">
                         <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" />
-                        <span>{shop.address || shop.city}</span>
+                        <div>
+                          <span>{shop.address || shop.city}</span>
+                          {shop.latitude != null && shop.longitude != null ? (
+                            <p className="mt-0.5 text-[11px] font-medium text-emerald-700">
+                              Pinned on live map ({Number(shop.latitude).toFixed(4)}, {Number(shop.longitude).toFixed(4)})
+                            </p>
+                          ) : (
+                            <p className="mt-0.5 text-[11px] text-amber-700">
+                              No map pin yet — edit shop info to appear on the map
+                            </p>
+                          )}
+                        </div>
                       </div>
                       {shop.email && (
                         <div className="flex items-start gap-2.5 text-xs text-slate-600">

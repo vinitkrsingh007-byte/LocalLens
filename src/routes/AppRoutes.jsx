@@ -14,6 +14,7 @@ import NearbyResultsPage from '../pages/customer/NearbyResultsPage';
 
 import SellerDashboard from '../pages/seller/SellerDashboard';
 import SellerEnquiriesPage from '../pages/seller/SellerEnquiriesPage';
+import SellerCatalogPage from '../pages/seller/SellerCatalogPage';
 
 import AdminDashboard from '../pages/admin/AdminDashboard';
 
@@ -77,6 +78,14 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute allowedRoles={['seller']}>
               <SellerEnquiriesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/seller/catalog"
+          element={
+            <ProtectedRoute allowedRoles={['seller']}>
+              <SellerCatalogPage />
             </ProtectedRoute>
           }
         />

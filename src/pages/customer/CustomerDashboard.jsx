@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Search, Camera, MapPin, Clock, ArrowRight, Sparkles } from 'lucide-react';
+import { Search, Camera, MapPin, Clock, ArrowRight, Sparkles, Loader2, LocateFixed, X } from 'lucide-react';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import StatCard from '../../components/StatCard';
 import UploadBox from '../../components/UploadBox';
@@ -9,6 +9,7 @@ import SellerCard from '../../components/SellerCard';
 import StatusBadge from '../../components/StatusBadge';
 import { SAMPLE_PRODUCTS } from '../../data/mockData';
 import { shopsService, enquiryService } from '../../services/discoveryService';
+import { catalogService } from '../../services/catalogService';
 import { useLocalLens } from '../../hooks/useLocalLensState';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
@@ -32,6 +33,10 @@ export default function CustomerDashboard() {
   const [query, setQuery] = useState('');
   const [uploadPreview, setUploadPreview] = useState('');
   const [uploadName, setUploadName] = useState('');
+  const [userCoords, setUserCoords] = useState(null);
+  const [locating, setLocating] = useState(false);
+  const [ragLoading, setRagLoading] = useState(false);
+  const [ragResult, setRagResult] = useState(null);
 
   const loadLiveData = useCallback(async () => {
     try {
@@ -50,7 +55,39 @@ export default function CustomerDashboard() {
     loadLiveData();
   }, [loadLiveData]);
 
-  const handleSearchSubmit = (e) => {
+  const handleUseLocation = () => {
+    if (!navigator.geolocation) {
+      showToast({
+        title: 'Location not supported',
+        description: 'Your browser does not support GPS location.',
+        tone: 'info',
+      });
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setLocating(false);
+        showToast({
+          title: 'Location enabled',
+          description: 'Nearby search will sort shops and products by real distance.',
+          tone: 'success',
+        });
+      },
+      () => {
+        setLocating(false);
+        showToast({
+          title: 'Location denied',
+          description: 'You can still search across all active local shops.',
+          tone: 'info',
+        });
+      },
+      { enableHighAccuracy: false, timeout: 8000 }
+    );
+  };
+
+  const handleSearchSubmit = async (e) => {
     e.preventDefault();
     const trimmed = query.trim();
     if (!trimmed) {
@@ -62,21 +99,77 @@ export default function CustomerDashboard() {
       return;
     }
 
-    const match =
+    const fallbackMatch =
       SAMPLE_PRODUCTS.find((p) =>
         `${p.name} ${p.category} ${p.brand}`.toLowerCase().includes(trimmed.toLowerCase())
       ) || SAMPLE_PRODUCTS[0];
 
-    setSelectedProduct(match);
-    addRecentSearch({
-      id: `srch-${Date.now()}`,
-      query: trimmed,
-      type: 'Text Search',
-      matches: match.nearbyCount,
-      timeAgo: 'Just now',
-      image: match.image,
-    });
-    navigate('/customer/results');
+    try {
+      setRagLoading(true);
+      const res = await catalogService.smartRagSearch({
+        queryText: trimmed,
+        lat: userCoords?.lat ?? null,
+        lng: userCoords?.lng ?? null,
+        radiusKm: 15,
+        limit: 8,
+      });
+      setRagResult(res);
+      addRecentSearch({
+        id: `srch-${Date.now()}`,
+        query: trimmed,
+        type: res.mode === 'hybrid_vector_keyword' ? 'RAG AI Search' : 'Catalog Search',
+        matches: res.matches.length,
+        timeAgo: 'Just now',
+        image: fallbackMatch.image,
+      });
+    } catch {
+      // Phase 6 migration may not be applied yet — gracefully fall back to Nearby Results
+      setRagResult(null);
+      setSelectedProduct(fallbackMatch);
+      addRecentSearch({
+        id: `srch-${Date.now()}`,
+        query: trimmed,
+        type: 'Text Search',
+        matches: fallbackMatch.nearbyCount,
+        timeAgo: 'Just now',
+        image: fallbackMatch.image,
+      });
+      navigate('/customer/results');
+    } finally {
+      setRagLoading(false);
+    }
+  };
+
+  const handleEnquireCatalogProduct = async (product) => {
+    if (!user?.id) return;
+    try {
+      setSubmittingShopId(product.id);
+      await enquiryService.createEnquiry({
+        customerId: user.id,
+        shopId: product.shopId,
+        productName: product.name,
+        category: product.category || 'General',
+        description: product.description || '',
+        imageUrl: product.imageUrl || '',
+        quantity: 1,
+        locationText: product.shopCity || '',
+      });
+      setSentShopIds((prev) => (prev.includes(product.id) ? prev : [...prev, product.id]));
+      loadLiveData();
+      showToast({
+        title: `Enquiry sent to ${product.shopName || 'seller'}`,
+        description: 'Contact details stay hidden until the seller replies YES.',
+        tone: 'success',
+      });
+    } catch (err) {
+      showToast({
+        title: 'Enquiry failed',
+        description: err?.message || 'Could not send enquiry.',
+        tone: 'error',
+      });
+    } finally {
+      setSubmittingShopId(null);
+    }
   };
 
   const handleFileSelect = (_file, url) => {
@@ -163,8 +256,31 @@ export default function CustomerDashboard() {
                   className="input-field py-3 pl-10"
                 />
               </div>
-              <button type="submit" className="btn-primary px-6 py-3">
-                Search Nearby
+              <button type="submit" disabled={ragLoading} className="btn-primary px-6 py-3">
+                {ragLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Searching...
+                  </>
+                ) : (
+                  'Search Nearby'
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleUseLocation}
+                disabled={locating}
+                className="btn-secondary shrink-0 px-4 py-3"
+                title="Use GPS location for distance ranking"
+              >
+                {locating ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <LocateFixed className="h-4 w-4 text-brand-600" />
+                )}
+                <span className="hidden sm:inline">
+                  {userCoords ? 'GPS On' : 'Near Me'}
+                </span>
               </button>
             </form>
           </div>
@@ -180,6 +296,106 @@ export default function CustomerDashboard() {
           </div>
         </div>
       </section>
+
+      {/* RAG Smart Search Results */}
+      {ragResult && (
+        <section className="card mt-6 border-brand-200/70 p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Sparkles className="h-4 w-4 text-brand-600" />
+                <h3 className="text-base font-bold text-slate-900">
+                  Smart Search Results
+                </h3>
+                <StatusBadge
+                  status="active"
+                  label={
+                    ragResult.mode === 'hybrid_vector_keyword'
+                      ? 'AI RAG Hybrid'
+                      : 'Catalog Search'
+                  }
+                />
+                {ragResult.cacheHit && (
+                  <StatusBadge status="sample" label="Redis Cached" />
+                )}
+              </div>
+              {ragResult.answer && (
+                <p className="mt-2 rounded-xl bg-brand-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700">
+                  {ragResult.answer}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setRagResult(null)}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              aria-label="Clear search results"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {ragResult.matches.length === 0 ? (
+            <p className="mt-4 text-xs text-slate-500">
+              No matching catalog products found yet. Try broader words or{' '}
+              <Link to="/customer/results" className="font-semibold text-brand-600 hover:underline">
+                browse all active shops
+              </Link>
+              .
+            </p>
+          ) : (
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {ragResult.matches.map((item) => (
+                <div key={item.id} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-3.5">
+                  <div className="flex items-start gap-3">
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#F4F5F7]">
+                      {item.imageUrl ? (
+                        <img
+                          src={item.imageUrl}
+                          alt={item.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-slate-300">
+                          <MapPin className="h-5 w-5" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-slate-900">{item.name}</p>
+                      <p className="truncate text-xs text-slate-500">
+                        {item.shopName} · {item.sellerType}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                        {item.price != null && (
+                          <span className="font-bold text-slate-900">
+                            {formatCurrency(item.price, item.currency || 'INR')}
+                          </span>
+                        )}
+                        {item.distanceKm != null && (
+                          <span className="text-slate-500">{item.distanceKm} km</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={submittingShopId === item.id || sentShopIds.includes(item.id)}
+                    onClick={() => handleEnquireCatalogProduct(item)}
+                    className="btn-soft mt-3 w-full py-2 text-xs disabled:opacity-60"
+                  >
+                    {sentShopIds.includes(item.id)
+                      ? 'Enquiry Sent'
+                      : submittingShopId === item.id
+                        ? 'Sending...'
+                        : 'Send Enquiry'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Stats */}
       <section className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">

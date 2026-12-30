@@ -1,0 +1,23 @@
+{
+  "name": "locallens-workers",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "LocalLens large-scale Node.js backend: RAG search & embedding service, Kafka/Redpanda outbox relay, event consumers, and Redis cache/rate limiter.",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "relay": "node src/workers/runRelay.js",
+    "consumers": "node src/workers/runConsumers.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "ioredis": "^5.4.2",
+    "kafkajs": "^2.2.4"
+  }
+}

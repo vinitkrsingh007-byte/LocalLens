@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Menu,
   Bell,
@@ -8,6 +8,7 @@ import {
   MapPin,
   Store,
   Inbox,
+  Package,
   ShieldCheck,
   LogOut,
 } from 'lucide-react';
@@ -15,7 +16,7 @@ import Sidebar from '../components/Sidebar';
 import StatusBadge from '../components/StatusBadge';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
-import { getInitials } from '../utils/formatters';
+import { cn, getInitials } from '../utils/formatters';
 
 const NAV_BY_ROLE = {
   customer: [
@@ -25,6 +26,7 @@ const NAV_BY_ROLE = {
   ],
   seller: [
     { label: 'Overview', to: '/seller/dashboard', icon: Store, end: true },
+    { label: 'Catalog', to: '/seller/catalog', icon: Package },
     { label: 'Enquiries', to: '/seller/enquiries', icon: Inbox },
   ],
   admin: [{ label: 'Platform Overview', to: '/admin/dashboard', icon: ShieldCheck, end: true }],
@@ -107,7 +109,7 @@ export default function DashboardLayout({
           ];
 
   return (
-    <div className="flex min-h-screen bg-[#F8F9FB]">
+    <div className="flex min-h-screen bg-[#F6F7F9]">
       <Sidebar
         role={role}
         navItems={navItems}
@@ -117,7 +119,7 @@ export default function DashboardLayout({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+        <header className="sticky top-0 z-30 border-b border-slate-200/75 bg-white/85 backdrop-blur-lg">
           <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
               <button
@@ -205,12 +207,56 @@ export default function DashboardLayout({
         </header>
 
         {/* Main Content */}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-10">
           {actions && (
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">{actions}</div>
           )}
           {children}
         </main>
+
+        {/* Native-feel Mobile Bottom Navigation Bar */}
+        {navItems.length > 1 && (
+          <nav
+            aria-label="Mobile quick navigation"
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/92 backdrop-blur-lg lg:hidden"
+          >
+            <div className="mx-auto grid max-w-md grid-flow-col auto-cols-fr gap-1 px-2 py-1.5">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition-colors',
+                        isActive
+                          ? 'bg-brand-50 text-brand-700'
+                          : 'text-slate-500 hover:text-slate-900'
+                      )
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        {Icon && (
+                          <Icon
+                            className={cn(
+                              'h-5 w-5',
+                              isActive ? 'text-brand-600' : 'text-slate-400'
+                            )}
+                            strokeWidth={isActive ? 2.4 : 2}
+                          />
+                        )}
+                        <span className="truncate">{item.label}</span>
+                      </>
+                    )}
+                  </NavLink>
+                );
+              })}
+            </div>
+          </nav>
+        )}
       </div>
     </div>
   );

@@ -1,135 +1,246 @@
-import { MapPin, Navigation } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { Navigation, LocateFixed, Loader2 } from 'lucide-react';
 import { formatDistance, cn } from '../utils/formatters';
 
-const PIN_POSITIONS = [
-  { top: '28%', left: '32%' },
-  { top: '22%', left: '66%' },
-  { top: '52%', left: '24%' },
-  { top: '62%', left: '58%' },
-  { top: '38%', left: '76%' },
-  { top: '74%', left: '38%' },
-];
+// Default center (India overview) used only when no shop or user GPS coordinates exist
+const DEFAULT_CENTER = [20.5937, 78.9629];
+const DEFAULT_ZOOM = 5;
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function isValidCoord(lat, lng) {
+  return (
+    lat !== null &&
+    lat !== undefined &&
+    lng !== null &&
+    lng !== undefined &&
+    Number.isFinite(Number(lat)) &&
+    Number.isFinite(Number(lng)) &&
+    Number(lat) >= -90 &&
+    Number(lat) <= 90 &&
+    Number(lng) >= -180 &&
+    Number(lng) <= 180
+  );
+}
+
+function createShopPinIcon({ type, selected }) {
+  const bg = selected ? '#be123c' : type === 'wholesaler' ? '#0f172a' : '#e11d48';
+  const size = selected ? 34 : 28;
+  return L.divIcon({
+    className: 'locallens-shop-pin',
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size],
+    popupAnchor: [0, -size + 2],
+    html: `<div style="
+      width:${size}px;height:${size}px;border-radius:9999px 9999px 9999px 0;
+      background:${bg};transform:rotate(-45deg);border:2.5px solid #ffffff;
+      box-shadow:0 4px 12px rgba(15,23,42,0.3);display:flex;align-items:center;justify-content:center;
+    "><div style="
+      width:${Math.round(size * 0.34)}px;height:${Math.round(size * 0.34)}px;
+      border-radius:9999px;background:#ffffff;transform:rotate(45deg);
+    "></div></div>`,
+  });
+}
+
+function createUserDotIcon() {
+  return L.divIcon({
+    className: 'locallens-user-dot',
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+    html: `<div style="
+      width:18px;height:18px;border-radius:9999px;background:#2563eb;
+      border:3px solid #ffffff;box-shadow:0 0 0 6px rgba(37,99,235,0.22);
+    "></div>`,
+  });
+}
 
 export default function MapPlaceholder({
   sellers = [],
   selectedId,
   onSelectSeller,
+  userCoords = null,
+  onLocateMe,
+  locating = false,
   radiusKm = 5,
   className = '',
 }) {
+  const containerRef = useRef(null);
+  const mapRef = useRef(null);
+  const markersLayerRef = useRef(null);
+
+  const mappedSellers = sellers.filter((s) => isValidCoord(s.latitude, s.longitude));
+
+  // Initialize Leaflet map once
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+
+    const map = L.map(containerRef.current, {
+      center: DEFAULT_CENTER,
+      zoom: DEFAULT_ZOOM,
+      scrollWheelZoom: true,
+      zoomControl: true,
+    });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+
+    markersLayerRef.current = L.layerGroup().addTo(map);
+    mapRef.current = map;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      markersLayerRef.current = null;
+    };
+  }, []);
+
+  // Update markers, user GPS dot, radius circle, and bounds
+  useEffect(() => {
+    const map = mapRef.current;
+    const layer = markersLayerRef.current;
+    if (!map || !layer) return;
+
+    layer.clearLayers();
+    const bounds = [];
+
+    if (userCoords && isValidCoord(userCoords.lat, userCoords.lng)) {
+      const uLat = Number(userCoords.lat);
+      const uLng = Number(userCoords.lng);
+      bounds.push([uLat, uLng]);
+
+      L.circle([uLat, uLng], {
+        radius: Math.max(0.5, Number(radiusKm) || 5) * 1000,
+        color: '#e11d48',
+        weight: 1.5,
+        dashArray: '6 6',
+        fillColor: '#e11d48',
+        fillOpacity: 0.06,
+      }).addTo(layer);
+
+      L.marker([uLat, uLng], { icon: createUserDotIcon() })
+        .bindPopup('<strong>Your Location</strong>')
+        .addTo(layer);
+    }
+
+    for (const seller of mappedSellers) {
+      const lat = Number(seller.latitude);
+      const lng = Number(seller.longitude);
+      bounds.push([lat, lng]);
+
+      const isSelected = selectedId === seller.id;
+      const distText =
+        seller.distanceKm != null ? ` · ${escapeHtml(formatDistance(seller.distanceKm))}` : '';
+      const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${lat},${lng}`)}`;
+
+      const marker = L.marker([lat, lng], {
+        icon: createShopPinIcon({ type: seller.type, selected: isSelected }),
+        zIndexOffset: isSelected ? 1000 : 0,
+      });
+
+      marker.bindPopup(`
+        <div style="min-width:170px;font-family:system-ui,-apple-system,sans-serif;">
+          <div style="font-weight:700;font-size:13px;color:#0f172a;">${escapeHtml(seller.name)}</div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px;">
+            ${escapeHtml(seller.type === 'wholesaler' ? 'Wholesaler' : 'Retailer')}${distText}
+          </div>
+          <div style="font-size:11px;color:#475569;margin-top:4px;">${escapeHtml(seller.address || seller.city || '')}</div>
+          <a href="${dirUrl}" target="_blank" rel="noopener noreferrer"
+             style="display:inline-block;margin-top:7px;font-size:11px;font-weight:600;color:#e11d48;text-decoration:none;">
+            Open Directions &rarr;
+          </a>
+        </div>
+      `);
+
+      marker.on('click', () => {
+        onSelectSeller?.(seller);
+      });
+
+      marker.addTo(layer);
+    }
+
+    if (bounds.length === 1) {
+      map.setView(bounds[0], 14, { animate: true });
+    } else if (bounds.length > 1) {
+      map.fitBounds(bounds, { padding: [38, 38], maxZoom: 15 });
+    } else {
+      map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+    }
+  }, [sellers, selectedId, userCoords, radiusKm]);
+
   return (
     <div className={cn('card overflow-hidden', className)}>
-      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-        <div>
-          <h3 className="text-sm font-semibold text-slate-900">Nearby Radius Map</h3>
-          <p className="text-[11px] text-slate-500">
-            Within {radiusKm} km · Interactive radius preview
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold text-slate-900">Live Local Store Map</h3>
+          <p className="truncate text-[11px] text-slate-500">
+            {mappedSellers.length} pinned of {sellers.length} active{' '}
+            {sellers.length === 1 ? 'shop' : 'shops'}
+            {userCoords ? ` · ${radiusKm} km radius` : ''}
           </p>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700">
-          <Navigation className="h-3 w-3" />
-          {sellers.length} shops
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {onLocateMe && (
+            <button
+              type="button"
+              onClick={onLocateMe}
+              disabled={locating}
+              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              title="Find my location"
+            >
+              {locating ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <LocateFixed className="h-3 w-3 text-brand-600" />
+              )}
+              {userCoords ? 'GPS On' : 'Locate'}
+            </button>
+          )}
+          <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700">
+            <Navigation className="h-3 w-3" />
+            {mappedSellers.length}
+          </span>
+        </div>
       </div>
 
-      {/* Stylized clean map canvas */}
-      <div className="relative h-80 w-full overflow-hidden bg-[#F1F5F9]">
-        {/* Subtle street grid */}
-        <svg
-          className="absolute inset-0 h-full w-full"
-          xmlns="http://www.w3.org/2000/svg"
-          aria-hidden="true"
-        >
-          <defs>
-            <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
-              <path
-                d="M 48 0 L 0 0 0 48"
-                fill="none"
-                stroke="#E2E8F0"
-                strokeWidth="1"
-              />
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#grid)" />
-          <path d="M0 120 Q 180 90 420 140" stroke="#FFFFFF" strokeWidth="8" fill="none" />
-          <path d="M90 0 L 140 340" stroke="#FFFFFF" strokeWidth="7" fill="none" />
-          <path d="M270 0 L 240 340" stroke="#FFFFFF" strokeWidth="6" fill="none" />
-          <path d="M0 240 Q 220 200 440 250" stroke="#FFFFFF" strokeWidth="6" fill="none" />
-        </svg>
+      {/* Real Interactive Leaflet Map */}
+      <div className="relative h-80 w-full bg-[#F1F5F9]">
+        <div ref={containerRef} className="z-0 h-full w-full" />
 
-        {/* Search radius circle */}
-        <div
-          className="pointer-events-none absolute left-1/2 top-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-brand-400/70 bg-brand-500/5"
-          aria-hidden="true"
-        />
-
-        {/* User center marker */}
-        <div
-          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
-          title="Your approximate location"
-        >
-          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-slate-900 ring-4 ring-white shadow-md" />
-        </div>
-
-        {/* Shop pins */}
-        {sellers.slice(0, PIN_POSITIONS.length).map((seller, idx) => {
-          const pos = PIN_POSITIONS[idx];
-          const isSelected = selectedId === seller.id;
-          return (
-            <button
-              key={seller.id}
-              type="button"
-              onClick={() => onSelectSeller?.(seller)}
-              style={{ top: pos.top, left: pos.left }}
-              className={cn(
-                'group absolute -translate-x-1/2 -translate-y-full transition-transform duration-150',
-                isSelected ? 'z-20 scale-110' : 'z-10 hover:z-20 hover:scale-105'
-              )}
-              title={`${seller.name} (${formatDistance(seller.distanceKm)})`}
-            >
-              <span
-                className={cn(
-                  'mb-1 block whitespace-nowrap rounded-lg px-2 py-0.5 text-[10px] font-semibold shadow-sm transition-opacity',
-                  isSelected
-                    ? 'bg-slate-900 text-white opacity-100'
-                    : 'bg-white text-slate-700 opacity-90 ring-1 ring-slate-200 group-hover:opacity-100'
-                )}
-              >
-                {seller.name.split(' ')[0]} · {formatDistance(seller.distanceKm)}
-              </span>
-              <span
-                className={cn(
-                  'mx-auto flex h-8 w-8 items-center justify-center rounded-full text-white shadow-md ring-2 ring-white',
-                  isSelected
-                    ? 'bg-brand-600'
-                    : seller.type === 'wholesaler'
-                      ? 'bg-slate-800'
-                      : 'bg-brand-500'
-                )}
-              >
-                <MapPin className="h-4 w-4" strokeWidth={2.4} />
-              </span>
-            </button>
-          );
-        })}
+        {mappedSellers.length === 0 && !userCoords && (
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 z-[400] rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2 text-center text-[11px] text-slate-600 shadow-sm backdrop-blur-sm">
+            No store pins yet — sellers can tap <strong>Use Current GPS Location</strong> in their
+            Shop Info to appear on this map.
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-[11px] text-slate-500">
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-brand-500" />
+            <span className="h-2.5 w-2.5 rounded-full bg-brand-600" />
             Retailer
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-800" />
+            <span className="h-2.5 w-2.5 rounded-full bg-slate-900" />
             Wholesaler
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-900 ring-2 ring-slate-300" />
+            <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
             You
           </span>
         </div>
-        <span>Interactive pins (sample coords)</span>
+        <span>OpenStreetMap · Live pins</span>
       </div>
     </div>
   );
