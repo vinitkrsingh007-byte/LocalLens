@@ -71,6 +71,7 @@ export default function MapPlaceholder({
   onLocateMe,
   locating = false,
   radiusKm = 5,
+  variant = 'card',
   className = '',
 }) {
   const containerRef = useRef(null);
@@ -86,9 +87,11 @@ export default function MapPlaceholder({
     const map = L.map(containerRef.current, {
       center: DEFAULT_CENTER,
       zoom: DEFAULT_ZOOM,
-      scrollWheelZoom: true,
-      zoomControl: true,
+      scrollWheelZoom: variant !== 'fullbleed',
+      zoomControl: false,
     });
+
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -98,12 +101,15 @@ export default function MapPlaceholder({
     markersLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
+    const timer = window.setTimeout(() => map.invalidateSize(), 150);
+
     return () => {
+      window.clearTimeout(timer);
       map.remove();
       mapRef.current = null;
       markersLayerRef.current = null;
     };
-  }, []);
+  }, [variant]);
 
   // Update markers, user GPS dot, radius circle, and bounds
   useEffect(() => {
@@ -172,11 +178,23 @@ export default function MapPlaceholder({
     if (bounds.length === 1) {
       map.setView(bounds[0], 14, { animate: true });
     } else if (bounds.length > 1) {
-      map.fitBounds(bounds, { padding: [38, 38], maxZoom: 15 });
+      map.fitBounds(bounds, {
+        paddingTopLeft: variant === 'fullbleed' ? [430, 60] : [38, 38],
+        paddingBottomRight: [38, 38],
+        maxZoom: 15,
+      });
     } else {
-      map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+      map.setView(variant === 'fullbleed' ? [22.5, 72] : DEFAULT_CENTER, DEFAULT_ZOOM);
     }
-  }, [sellers, selectedId, userCoords, radiusKm]);
+  }, [sellers, selectedId, userCoords, radiusKm, variant]);
+
+  if (variant === 'fullbleed') {
+    return (
+      <div className={cn('relative h-full w-full bg-[#E8EEF5]', className)}>
+        <div ref={containerRef} className="z-0 h-full w-full" />
+      </div>
+    );
+  }
 
   return (
     <div className={cn('card overflow-hidden', className)}>
