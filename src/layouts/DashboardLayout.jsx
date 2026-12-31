@@ -109,7 +109,7 @@ export default function DashboardLayout({
           ];
 
   return (
-    <div className="flex min-h-screen bg-[#F6F7F9]">
+    <div className="flex min-h-screen bg-ivory">
       <Sidebar
         role={role}
         navItems={navItems}
@@ -119,7 +119,7 @@ export default function DashboardLayout({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 border-b border-slate-200/75 bg-white/85 backdrop-blur-lg">
+        <header className="sticky top-0 z-30 border-b border-[#252B29]/10 bg-ivory/90 backdrop-blur-lg">
           <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
               <button
@@ -218,11 +218,12 @@ export default function DashboardLayout({
         {navItems.length > 1 && (
           <nav
             aria-label="Mobile quick navigation"
-            className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/92 backdrop-blur-lg lg:hidden"
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-[#252B29]/10 bg-white/95 backdrop-blur-lg lg:hidden"
           >
-            <div className="mx-auto grid max-w-md grid-flow-col auto-cols-fr gap-1 px-2 py-1.5">
+            <div className="mx-auto grid max-w-md grid-flow-col auto-cols-fr items-center gap-1 px-2 py-1.5">
               {navItems.map((item) => {
                 const Icon = item.icon;
+                const isScan = item.to === '/customer/scan';
                 return (
                   <NavLink
                     key={item.to}
@@ -230,10 +231,12 @@ export default function DashboardLayout({
                     end={item.end}
                     className={({ isActive }) =>
                       cn(
-                        'flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition-colors',
-                        isActive
-                          ? 'bg-brand-50 text-brand-700'
-                          : 'text-slate-500 hover:text-slate-900'
+                        'flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition-all',
+                        isScan
+                          ? '-mt-5 h-14 w-14 justify-self-center rounded-full bg-limeaccent-300 text-brand-900 shadow-elevated ring-4 ring-white'
+                          : isActive
+                            ? 'bg-brand-50 text-brand-600'
+                            : 'text-muted hover:text-charcoal'
                       )
                     }
                   >
@@ -242,13 +245,15 @@ export default function DashboardLayout({
                         {Icon && (
                           <Icon
                             className={cn(
-                              'h-5 w-5',
-                              isActive ? 'text-brand-600' : 'text-slate-400'
+                              isScan ? 'h-5 w-5 text-brand-900' : 'h-5 w-5',
+                              !isScan && (isActive ? 'text-brand-600' : 'text-muted')
                             )}
-                            strokeWidth={isActive ? 2.4 : 2}
+                            strokeWidth={isActive || isScan ? 2.4 : 2}
                           />
                         )}
-                        <span className="truncate">{item.label}</span>
+                        <span className={cn('truncate', isScan && 'text-[10px] font-bold')}>
+                          {isScan ? 'Scan' : item.label}
+                        </span>
                       </>
                     )}
                   </NavLink>

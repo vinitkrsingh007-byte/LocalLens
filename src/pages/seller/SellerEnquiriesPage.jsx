@@ -1,13 +1,42 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { Search, Inbox, CheckCircle2, RefreshCw } from 'lucide-react';
-import DashboardLayout from '../../layouts/DashboardLayout';
-import EnquiryCard from '../../components/EnquiryCard';
-import EmptyState from '../../components/EmptyState';
-import LoadingState from '../../components/LoadingState';
+import {
+  Check,
+  X,
+  RefreshCw,
+  Clock,
+  Phone,
+  Mail,
+  ImageOff,
+  Loader2,
+  Inbox,
+} from 'lucide-react';
+import AppShell from '../../layouts/AppShell';
 import { shopsService, enquiryService } from '../../services/discoveryService';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
-import { cn } from '../../utils/formatters';
+import { cn, formatRelativeTime, formatCurrency } from '../../utils/formatters';
+
+function SellerStatusPill({ status }) {
+  if (status === 'confirmed') {
+    return (
+      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 ring-1 ring-inset ring-emerald-400/30">
+        Confirmed
+      </span>
+    );
+  }
+  if (status === 'unavailable') {
+    return (
+      <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-bold text-rose-300 ring-1 ring-inset ring-rose-400/30">
+        Unavailable
+      </span>
+    );
+  }
+  return (
+    <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 ring-1 ring-inset ring-amber-400/30">
+      Awaiting
+    </span>
+  );
+}
 
 export default function SellerEnquiriesPage() {
   const { user } = useAuth();
@@ -20,9 +49,8 @@ export default function SellerEnquiriesPage() {
   const [respondingId, setRespondingId] = useState(null);
   const [contactsByEnquiry, setContactsByEnquiry] = useState({});
   const [revealingId, setRevealingId] = useState(null);
-
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [quoteDrafts, setQuoteDrafts] = useState({});
+  const [statusFilter, setStatusFilter] = useState('pending');
 
   const fetchData = useCallback(async () => {
     if (!user?.id) return;
@@ -50,48 +78,37 @@ export default function SellerEnquiriesPage() {
 
   const counts = useMemo(
     () => ({
-      all: enquiries.length,
       pending: enquiries.filter((e) => e.status === 'pending').length,
       confirmed: enquiries.filter((e) => e.status === 'confirmed').length,
       unavailable: enquiries.filter((e) => e.status === 'unavailable').length,
+      all: enquiries.length,
     }),
     [enquiries]
   );
 
   const filtered = useMemo(() => {
-    return enquiries.filter((e) => {
-      if (statusFilter !== 'all' && e.status !== statusFilter) return false;
-      if (
-        searchTerm.trim() &&
-        !`${e.shortId} ${e.productName} ${e.sku} ${e.category}`
-          .toLowerCase()
-          .includes(searchTerm.trim().toLowerCase())
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [enquiries, statusFilter, searchTerm]);
+    return enquiries.filter((e) => (statusFilter === 'all' ? true : e.status === statusFilter));
+  }, [enquiries, statusFilter]);
 
-  const handleRespond = async (enquiryId, decision, note, quotedPrice) => {
+  const handleRespond = async (enquiry, availability) => {
     if (!shop?.id || !user?.id) return;
-    const availability = decision === 'confirmed';
+    const quote = quoteDrafts[enquiry.id] ?? '';
     try {
-      setRespondingId(enquiryId);
+      setRespondingId(enquiry.id);
       await enquiryService.respondToEnquiry({
-        enquiryId,
+        enquiryId: enquiry.id,
         shopId: shop.id,
         respondedBy: user.id,
         availability,
-        quotedPrice,
-        sellerNote: note,
+        quotedPrice: quote !== '' ? Number(quote) : null,
+        sellerNote: '',
       });
       await fetchData();
       showToast({
-        title: availability ? 'Availability confirmed (YES)' : 'Marked unavailable (NO)',
+        title: availability ? 'Confirmed (YES)' : 'Marked Unavailable (NO)',
         description: availability
-          ? 'You can now view the customer contact details.'
-          : 'Enquiry marked unavailable.',
+          ? 'Customer contact is now unlocked.'
+          : 'Enquiry moved to Unavailable.',
         tone: availability ? 'success' : 'info',
       });
     } catch (err) {
@@ -112,7 +129,7 @@ export default function SellerEnquiriesPage() {
       if (!contact) {
         showToast({
           title: 'Contact unavailable',
-          description: 'Customer contact unlocks only after confirming YES on an active shop.',
+          description: 'Only active confirmed (YES) enquiries unlock customer contact.',
           tone: 'info',
         });
         return;
@@ -120,8 +137,8 @@ export default function SellerEnquiriesPage() {
       setContactsByEnquiry((prev) => ({ ...prev, [enquiryId]: contact }));
     } catch (err) {
       showToast({
-        title: 'Could not load contact',
-        description: err?.message || 'Unable to retrieve confirmed contact.',
+        title: 'Error',
+        description: err?.message || 'Could not fetch contact.',
         tone: 'error',
       });
     } finally {
@@ -129,132 +146,198 @@ export default function SellerEnquiriesPage() {
     }
   };
 
-  const tabs = [
-    { id: 'all', label: 'All', count: counts.all },
-    { id: 'pending', label: 'Pending', count: counts.pending },
-    { id: 'confirmed', label: 'Confirmed (YES)', count: counts.confirmed },
-    { id: 'unavailable', label: 'Unavailable (NO)', count: counts.unavailable },
-  ];
-
   return (
-    <DashboardLayout
+    <AppShell
       role="seller"
-      title="Seller Enquiries"
-      subtitle="Review assigned enquiries, send quotes, and confirm availability"
-      actions={
-        <div className="ml-auto">
-          <button
-            type="button"
-            onClick={fetchData}
-            disabled={loading}
-            className="btn-secondary py-2 text-xs"
-          >
-            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
-            Refresh
-          </button>
-        </div>
+      title="Enquiries"
+      subtitle={shop?.name || 'Fast YES / NO stock replies'}
+      headerRight={
+        <button
+          type="button"
+          onClick={fetchData}
+          className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.06] text-slate-300"
+          aria-label="Refresh enquiries"
+        >
+          <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
+        </button>
       }
     >
+      {/* Status Tabs */}
+      <div className="mb-4 flex gap-1.5 overflow-x-auto pb-1">
+        {[
+          { id: 'pending', label: `Awaiting (${counts.pending})` },
+          { id: 'confirmed', label: `Confirmed (${counts.confirmed})` },
+          { id: 'unavailable', label: `Unavailable (${counts.unavailable})` },
+          { id: 'all', label: `All (${counts.all})` },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setStatusFilter(tab.id)}
+            className={cn(
+              'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors',
+              statusFilter === tab.id
+                ? 'bg-violet-500 text-white shadow-[0_0_16px_rgba(139,92,246,0.4)]'
+                : 'border border-white/10 bg-[#15151E] text-slate-400'
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {loadError && (
-        <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <div className="mb-4 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-200">
           {loadError}
         </div>
       )}
 
-      {/* Filters */}
-      <div className="card mb-6 p-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            {tabs.map((tab) => {
-              const active = statusFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setStatusFilter(tab.id)}
-                  className={cn(
-                    'inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors',
-                    active
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
-                  )}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={cn(
-                      'rounded-full px-1.5 py-0.5 text-[10px]',
-                      active ? 'bg-white/20 text-white' : 'bg-white text-slate-600'
-                    )}
-                  >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="relative w-full lg:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search product, SKU, or ID..."
-              className="input-field py-2 pl-9 text-xs"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Enquiry Cards */}
       {loading ? (
-        <LoadingState
-          title="Loading enquiries..."
-          description="Fetching enquiries assigned to your shop from Supabase."
-        />
+        <div className="py-12 text-center text-xs text-slate-400">Loading enquiries...</div>
       ) : filtered.length === 0 ? (
-        <EmptyState
-          icon={statusFilter === 'pending' ? CheckCircle2 : Inbox}
-          title={
-            enquiries.length === 0
-              ? 'No enquiries received yet'
-              : statusFilter === 'pending'
-                ? 'No pending enquiries'
-                : 'No matching enquiries found'
-          }
-          description={
-            enquiries.length === 0
-              ? 'Customer enquiries assigned to your active shop will appear here.'
-              : 'Try switching status tabs or clearing your search query.'
-          }
-          actionLabel={enquiries.length === 0 ? 'Refresh' : 'Show All Enquiries'}
-          onAction={() => {
-            if (enquiries.length === 0) {
-              fetchData();
-            } else {
-              setStatusFilter('all');
-              setSearchTerm('');
-            }
-          }}
-        />
+        <div className="rounded-3xl border border-white/[0.08] bg-[#15151E] p-8 text-center">
+          <Inbox className="mx-auto h-10 w-10 text-slate-600" />
+          <p className="mt-3 font-display text-base font-bold text-white">No enquiries here</p>
+          <p className="mt-1 text-xs text-slate-400">
+            New customer photo requests for your shop will appear here with big YES / NO buttons.
+          </p>
+        </div>
       ) : (
         <div className="space-y-4">
-          {filtered.map((enquiry) => (
-            <EnquiryCard
-              key={enquiry.id}
-              enquiry={enquiry}
-              showImage
-              responding={respondingId === enquiry.id}
-              contactInfo={contactsByEnquiry[enquiry.id] || null}
-              revealingContact={revealingId === enquiry.id}
-              onRespond={handleRespond}
-              onRevealContact={
-                enquiry.status === 'confirmed' ? handleRevealContact : undefined
-              }
-            />
-          ))}
+          {filtered.map((enq) => {
+            const contact = contactsByEnquiry[enq.id] || null;
+            const isPending = enq.status === 'pending';
+            const isConfirmed = enq.status === 'confirmed';
+            const isBusy = respondingId === enq.id;
+
+            return (
+              <article
+                key={enq.id}
+                className="overflow-hidden rounded-3xl border border-white/[0.08] bg-[#15151E]"
+              >
+                {/* Large Product Photo */}
+                <div className="relative flex aspect-[16/10] w-full items-center justify-center bg-[#0F0F16]">
+                  {enq.productImage ? (
+                    <img
+                      src={enq.productImage}
+                      alt={enq.productName}
+                      className="h-full w-full object-contain p-4"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center text-slate-600">
+                      <ImageOff className="h-10 w-10" />
+                      <span className="mt-1 text-[11px]">No product photo</span>
+                    </div>
+                  )}
+                  <div className="absolute left-3 top-3">
+                    <SellerStatusPill status={enq.status} />
+                  </div>
+                  <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#0B0B10]/80 px-2.5 py-1 text-[10px] font-semibold text-slate-300 backdrop-blur-md">
+                    <Clock className="h-3 w-3" />
+                    {formatRelativeTime(enq.minutesAgo)}
+                  </span>
+                </div>
+
+                {/* Details */}
+                <div className="p-4">
+                  <h2 className="font-display text-lg font-extrabold text-white">
+                    {enq.productName}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    {enq.category || 'General'} · Qty {enq.quantity}
+                    {enq.quotedPrice != null
+                      ? ` · Quote ${formatCurrency(enq.quotedPrice, enq.currency || 'INR')}`
+                      : ''}
+                  </p>
+
+                  {enq.message && (
+                    <p className="mt-2.5 rounded-xl bg-white/[0.05] px-3 py-2 text-xs text-slate-300">
+                      “{enq.message}”
+                    </p>
+                  )}
+
+                  {/* HUGE side-by-side YES / NO Buttons */}
+                  {isPending && (
+                    <div className="mt-4 space-y-2.5">
+                      <input
+                        type="number"
+                        min="0"
+                        value={quoteDrafts[enq.id] ?? ''}
+                        onChange={(e) =>
+                          setQuoteDrafts((p) => ({ ...p, [enq.id]: e.target.value }))
+                        }
+                        placeholder="Optional price quote (₹)"
+                        className="w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                      />
+                      <div className="grid grid-cols-2 gap-3">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleRespond(enq, true)}
+                          className="flex h-[58px] items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-base font-extrabold text-slate-950 shadow-[0_6px_22px_rgba(16,185,129,0.35)] transition-transform active:scale-95 disabled:opacity-60"
+                        >
+                          {isBusy ? (
+                            <Loader2 className="h-5 w-5 animate-spin" />
+                          ) : (
+                            <Check className="h-6 w-6" strokeWidth={3} />
+                          )}
+                          YES
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleRespond(enq, false)}
+                          className="flex h-[58px] items-center justify-center gap-2 rounded-2xl bg-rose-500/90 text-base font-extrabold text-white shadow-[0_6px_22px_rgba(244,63,94,0.3)] transition-transform active:scale-95 disabled:opacity-60"
+                        >
+                          {isBusy ? (
+                            <Loader2 className="h-5 w-5 animate-spin" />
+                          ) : (
+                            <X className="h-6 w-6" strokeWidth={3} />
+                          )}
+                          NO
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Unlocked Contact after YES */}
+                  {isConfirmed && (
+                    <div className="mt-3.5 border-t border-white/[0.08] pt-3">
+                      {contact ? (
+                        <div className="space-y-1 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+                          <p className="font-bold text-white">{contact.full_name || 'Customer'}</p>
+                          {contact.phone && (
+                            <p className="flex items-center gap-1.5">
+                              <Phone className="h-3.5 w-3.5 text-emerald-400" />
+                              {contact.phone}
+                            </p>
+                          )}
+                          {contact.email && (
+                            <p className="flex items-center gap-1.5">
+                              <Mail className="h-3.5 w-3.5 text-emerald-400" />
+                              {contact.email}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={revealingId === enq.id}
+                          onClick={() => handleRevealContact(enq.id)}
+                          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-500/20 py-2.5 text-xs font-bold text-violet-200 ring-1 ring-inset ring-violet-400/30"
+                        >
+                          <Phone className="h-3.5 w-3.5" />
+                          {revealingId === enq.id ? 'Loading...' : 'View Customer Contact'}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
-    </DashboardLayout>
+    </AppShell>
   );
 }

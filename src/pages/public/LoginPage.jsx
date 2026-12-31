@@ -137,8 +137,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F6F7F9]">
-      <header className="border-b border-slate-200/70 bg-white/90 backdrop-blur-md">
+    <div className="flex min-h-screen flex-col bg-ivory">
+      <header className="border-b border-[#252B29]/10 bg-ivory/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <BrandLogo to="/" />
           <Link to="/signup" className="text-sm font-medium text-slate-600 hover:text-slate-900">
@@ -150,35 +150,35 @@ export default function LoginPage() {
       <main className="mx-auto flex w-full max-w-6xl flex-1 items-center justify-center px-4 py-8 sm:px-6 lg:py-14">
         <div className="grid w-full grid-cols-1 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-elevated lg:grid-cols-12">
           {/* Editorial SaaS Brand Panel */}
-          <div className="hidden flex-col justify-between bg-slate-950 p-10 text-white lg:col-span-5 lg:flex">
+          <div className="hidden flex-col justify-between bg-brand-600 p-10 text-white lg:col-span-5 lg:flex">
             <div>
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-rose-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
-                Live Local Discovery
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-limeaccent-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-limeaccent-300" />
+                Find Anything. Right Around You.
               </span>
               <h2 className="mt-6 font-display text-3xl font-extrabold leading-tight tracking-tight">
                 Find real stock in shops around you.
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-slate-400">
+              <p className="mt-3 text-sm leading-relaxed text-white/75">
                 Scan a product photo, explore verified retailers and wholesalers on the live map,
                 and unlock seller contact only after availability is confirmed.
               </p>
             </div>
-            <div className="space-y-3 border-t border-white/10 pt-6 text-xs font-medium text-slate-300">
+            <div className="space-y-3 border-t border-white/15 pt-6 text-xs font-medium text-white/85">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-limeaccent-300/20 text-limeaccent-300">
                   ✓
                 </span>
                 Privacy-first contact protection
               </div>
               <div className="flex items-center gap-2.5">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-limeaccent-300/20 text-limeaccent-300">
                   ✓
                 </span>
                 Real OpenStreetMap pins &amp; GPS distance
               </div>
               <div className="flex items-center gap-2.5">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-limeaccent-300/20 text-limeaccent-300">
                   ✓
                 </span>
                 Instant YES / NO stock confirmations

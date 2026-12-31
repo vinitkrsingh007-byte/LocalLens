@@ -3,106 +3,90 @@ import BrandLogo from './BrandLogo';
 
 export default function Footer() {
   return (
-    <footer className="border-t border-slate-200 bg-white">
+    <footer className="border-t border-white/10 bg-[#103A2E] text-white">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-4">
           <div className="md:col-span-1">
-            <BrandLogo to="/" showTagline />
-            <p className="mt-4 text-sm leading-relaxed text-slate-500">
-              AI-powered local product discovery connecting shoppers with nearby retailers and
-              wholesalers in real time.
+            <BrandLogo to="/" showTagline inverted />
+            <p className="mt-4 text-sm leading-relaxed text-white/65">
+              Connecting nearby shoppers with trusted local retailers and wholesalers through the
+              LocalLens mobile app.
             </p>
-            <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700 ring-1 ring-inset ring-brand-200/70">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              Installable Android PWA
-            </span>
           </div>
 
           <div>
-            <h4 className="text-sm font-semibold text-slate-900">Platform</h4>
-            <ul className="mt-4 space-y-2.5 text-sm text-slate-500">
+            <h4 className="text-xs font-bold uppercase tracking-widest text-[#C4E97A]">
+              Website
+            </h4>
+            <ul className="mt-4 space-y-2.5 text-sm text-white/70">
               <li>
-                <Link to="/#how-it-works" className="transition-colors hover:text-slate-900">
-                  How LocalLens Works
+                <Link to="/#about" className="transition-colors hover:text-white">
+                  About LocalLens
                 </Link>
               </li>
               <li>
-                <Link to="/#features" className="transition-colors hover:text-slate-900">
-                  Core Features
+                <Link to="/#how-it-works" className="transition-colors hover:text-white">
+                  How It Works
                 </Link>
               </li>
               <li>
-                <Link to="/#benefits" className="transition-colors hover:text-slate-900">
-                  Customer &amp; Seller Benefits
-                </Link>
-              </li>
-              <li>
-                <Link to="/customer/scan" className="transition-colors hover:text-slate-900">
-                  Scan a Product
+                <Link to="/#download" className="transition-colors hover:text-white">
+                  Download the App
                 </Link>
               </li>
             </ul>
           </div>
 
           <div>
-            <h4 className="text-sm font-semibold text-slate-900">Dashboards</h4>
-            <ul className="mt-4 space-y-2.5 text-sm text-slate-500">
+            <h4 className="text-xs font-bold uppercase tracking-widest text-[#C4E97A]">
+              For Businesses
+            </h4>
+            <ul className="mt-4 space-y-2.5 text-sm text-white/70">
               <li>
-                <Link to="/customer/dashboard" className="transition-colors hover:text-slate-900">
-                  Customer Dashboard
+                <Link to="/#for-businesses" className="transition-colors hover:text-white">
+                  Partner Info
                 </Link>
               </li>
               <li>
-                <Link to="/customer/results" className="transition-colors hover:text-slate-900">
-                  Nearby Sellers
+                <Link to="/signup?role=seller" className="transition-colors hover:text-white">
+                  Register Your Shop
                 </Link>
               </li>
               <li>
-                <Link to="/seller/dashboard" className="transition-colors hover:text-slate-900">
-                  Seller Dashboard
-                </Link>
-              </li>
-              <li>
-                <Link to="/seller/enquiries" className="transition-colors hover:text-slate-900">
-                  Seller Enquiries
-                </Link>
-              </li>
-              <li>
-                <Link to="/admin/dashboard" className="transition-colors hover:text-slate-900">
-                  Admin Dashboard
+                <Link to="/login" className="transition-colors hover:text-white">
+                  Partner Sign In
                 </Link>
               </li>
             </ul>
           </div>
 
           <div>
-            <h4 className="text-sm font-semibold text-slate-900">Account</h4>
-            <ul className="mt-4 space-y-2.5 text-sm text-slate-500">
+            <h4 className="text-xs font-bold uppercase tracking-widest text-[#C4E97A]">
+              App
+            </h4>
+            <ul className="mt-4 space-y-2.5 text-sm text-white/70">
               <li>
-                <Link to="/login" className="transition-colors hover:text-slate-900">
-                  Sign in
+                <Link to="/#download" className="transition-colors hover:text-white">
+                  Install on Android
                 </Link>
               </li>
               <li>
-                <Link to="/signup" className="transition-colors hover:text-slate-900">
-                  Create account
+                <Link to="/signup" className="transition-colors hover:text-white">
+                  Create Account
                 </Link>
               </li>
               <li>
-                <Link
-                  to="/signup?role=seller"
-                  className="transition-colors hover:text-slate-900"
-                >
-                  List your local shop
+                <Link to="/login" className="transition-colors hover:text-white">
+                  Log in
                 </Link>
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-slate-100 pt-8 text-xs text-slate-500 sm:flex-row sm:items-center">
+        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-8 text-xs text-white/55 sm:flex-row sm:items-center">
           <p>&copy; {new Date().getFullYear()} LocalLens. All rights reserved.</p>
-          <p>Local product discovery powered by Supabase and Gemini Vision.</p>
+          <p>Find Anything. Right Around You.</p>
         </div>
       </div>
     </footer>

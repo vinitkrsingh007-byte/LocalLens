@@ -1,18 +1,26 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, Search, SlidersHorizontal, RefreshCw, Store } from 'lucide-react';
-import DashboardLayout from '../../layouts/DashboardLayout';
-import SellerCard from '../../components/SellerCard';
+import {
+  LocateFixed,
+  Loader2,
+  MapPin,
+  ChevronUp,
+  ChevronDown,
+  Send,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  Search,
+  RefreshCw,
+} from 'lucide-react';
+import AppShell from '../../layouts/AppShell';
 import MapPlaceholder from '../../components/MapPlaceholder';
-import EmptyState from '../../components/EmptyState';
-import LoadingState from '../../components/LoadingState';
-import StatusBadge from '../../components/StatusBadge';
 import { SAMPLE_PRODUCTS } from '../../data/mockData';
 import { shopsService, enquiryService } from '../../services/discoveryService';
 import { useLocalLens } from '../../hooks/useLocalLensState';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
-import { formatCurrency, cn } from '../../utils/formatters';
+import { cn, formatDistance, formatCurrency } from '../../utils/formatters';
 
 function haversineKm(lat1, lng1, lat2, lng2) {
   const toRad = (d) => (d * Math.PI) / 180;
@@ -25,120 +33,116 @@ function haversineKm(lat1, lng1, lat2, lng2) {
   return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(2));
 }
 
+function StatusPill({ status }) {
+  if (status === 'confirmed') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 ring-1 ring-inset ring-emerald-400/30">
+        <CheckCircle2 className="h-3 w-3" />
+        Confirmed
+      </span>
+    );
+  }
+  if (status === 'unavailable') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-bold text-rose-300 ring-1 ring-inset ring-rose-400/30">
+        <XCircle className="h-3 w-3" />
+        Unavailable
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 ring-1 ring-inset ring-amber-400/30">
+      <Clock className="h-3 w-3" />
+      Awaiting
+    </span>
+  );
+}
+
 export default function NearbyResultsPage() {
   const { user } = useAuth();
-  const { selectedProduct, setSelectedProduct } = useLocalLens();
+  const { selectedProduct } = useLocalLens();
   const { showToast } = useToast();
 
   const [shops, setShops] = useState([]);
+  const [enquiriesByShop, setEnquiriesByShop] = useState({});
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [sentShopIds, setSentShopIds] = useState([]);
   const [submittingShopId, setSubmittingShopId] = useState(null);
 
-  const [sellerType, setSellerType] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [quantity, setQuantity] = useState(1);
-  const [note, setNote] = useState('');
+  const [sellerType, setSellerType] = useState('all');
   const [selectedSellerId, setSelectedSellerId] = useState(null);
   const [userCoords, setUserCoords] = useState(null);
   const [locating, setLocating] = useState(false);
+  const [sheetExpanded, setSheetExpanded] = useState(true);
 
   const product = selectedProduct || SAMPLE_PRODUCTS[0];
 
-  const fetchShops = useCallback(async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
-      setLoadError('');
       const activeShops = await shopsService.listActiveShops();
       setShops(activeShops);
-      if (activeShops.length > 0) {
-        setSelectedSellerId((prev) => prev || activeShops[0].id);
-      }
+      if (activeShops.length > 0) setSelectedSellerId((p) => p || activeShops[0].id);
+
       if (user?.id) {
         const myEnquiries = await enquiryService.listCustomerEnquiries(user.id);
-        const alreadySent = myEnquiries
-          .filter((e) => e.productName === product.name && e.status !== 'cancelled')
-          .map((e) => e.shopId);
-        setSentShopIds(alreadySent);
+        const byShop = {};
+        for (const e of myEnquiries) {
+          if (!byShop[e.shopId] && e.status !== 'cancelled') {
+            byShop[e.shopId] = e;
+          }
+        }
+        setEnquiriesByShop(byShop);
       }
     } catch (err) {
-      setLoadError(err?.message || 'Unable to load active shops.');
+      showToast({
+        title: 'Load failed',
+        description: err?.message || 'Could not load nearby shops.',
+        tone: 'error',
+      });
     } finally {
       setLoading(false);
     }
-  }, [user?.id, product.name]);
+  }, [user?.id, showToast]);
 
   useEffect(() => {
-    fetchShops();
-  }, [fetchShops]);
+    fetchData();
+  }, [fetchData]);
 
   const handleLocateMe = () => {
-    if (!navigator.geolocation) {
-      showToast({
-        title: 'GPS unavailable',
-        description: 'Your browser does not support location access.',
-        tone: 'info',
-      });
-      return;
-    }
+    if (!navigator.geolocation) return;
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setLocating(false);
-        showToast({
-          title: 'Location found',
-          description: 'Shops are now ranked by real distance from you.',
-          tone: 'success',
-        });
       },
-      () => {
-        setLocating(false);
-        showToast({
-          title: 'Location denied',
-          description: 'Allow location access to measure distance to local stores.',
-          tone: 'info',
-        });
-      },
+      () => setLocating(false),
       { enableHighAccuracy: false, timeout: 8000 }
     );
   };
 
   const filteredSellers = useMemo(() => {
-    const withDistance = shops.map((seller) => {
-      if (
-        userCoords &&
-        seller.latitude != null &&
-        seller.longitude != null &&
-        Number.isFinite(Number(seller.latitude)) &&
-        Number.isFinite(Number(seller.longitude))
-      ) {
-        return {
-          ...seller,
-          distanceKm: haversineKm(
-            userCoords.lat,
-            userCoords.lng,
-            Number(seller.latitude),
-            Number(seller.longitude)
-          ),
-        };
-      }
-      return seller;
-    });
-
-    return withDistance
-      .filter((seller) => {
-        if (sellerType !== 'all' && seller.type !== sellerType) return false;
-        if (
-          searchTerm.trim() &&
-          !`${seller.name} ${seller.address} ${seller.city} ${seller.category} ${seller.type}`
-            .toLowerCase()
-            .includes(searchTerm.trim().toLowerCase())
-        ) {
-          return false;
+    return shops
+      .map((s) => {
+        if (userCoords && s.latitude != null && s.longitude != null) {
+          return {
+            ...s,
+            distanceKm: haversineKm(
+              userCoords.lat,
+              userCoords.lng,
+              Number(s.latitude),
+              Number(s.longitude)
+            ),
+          };
         }
-        return true;
+        return s;
+      })
+      .filter((s) => (sellerType === 'all' ? true : s.type === sellerType))
+      .filter((s) => {
+        const q = searchTerm.trim().toLowerCase();
+        if (!q) return true;
+        return `${s.name} ${s.city} ${s.category} ${s.address}`.toLowerCase().includes(q);
       })
       .sort((a, b) => {
         if (a.distanceKm != null && b.distanceKm != null) return a.distanceKm - b.distanceKm;
@@ -152,28 +156,26 @@ export default function NearbyResultsPage() {
     if (!user?.id) {
       showToast({
         title: 'Sign in required',
-        description: 'Please sign in as a customer to send an enquiry.',
+        description: 'Log in as a customer to ask availability.',
         tone: 'info',
       });
       return;
     }
     try {
       setSubmittingShopId(seller.id);
-      await enquiryService.createEnquiry({
+      const created = await enquiryService.createEnquiry({
         customerId: user.id,
         shopId: seller.id,
         productName: product.name,
         description: product.description || '',
         category: product.category || '',
-        sku: product.sku || '',
-        quantity,
-        customerMessage: note,
+        quantity: 1,
         locationText: seller.city || '',
       });
-      setSentShopIds((prev) => (prev.includes(seller.id) ? prev : [...prev, seller.id]));
+      setEnquiriesByShop((prev) => ({ ...prev, [seller.id]: created }));
       showToast({
-        title: `Enquiry sent to ${seller.name}`,
-        description: 'Your contact info stays private until the seller replies YES.',
+        title: `Asked ${seller.name}`,
+        description: 'Status: Awaiting reply. Contact unlocks after YES.',
         tone: 'success',
       });
     } catch (err) {
@@ -187,130 +189,63 @@ export default function NearbyResultsPage() {
     }
   };
 
-  const handleCall = (seller) => {
-    showToast({
-      title: seller.name,
-      description: seller.phone ? `Phone: ${seller.phone}` : 'No public phone listed.',
-      tone: 'info',
-    });
-  };
-
-  const resetFilters = () => {
-    setSellerType('all');
-    setSearchTerm('');
-  };
-
   return (
-    <DashboardLayout
-      role="customer"
-      title="Nearby Sellers"
-      subtitle="Live active retailers and wholesalers from Supabase"
-      actions={
-        <div className="ml-auto">
-          <button
-            type="button"
-            onClick={fetchShops}
-            disabled={loading}
-            className="btn-secondary py-2 text-xs"
-          >
-            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
-            Refresh Shops
-          </button>
-        </div>
-      }
-    >
-      {loadError && (
-        <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {loadError}
-        </div>
-      )}
+    <AppShell role="customer" hideHeader fullBleed>
+      {/* Full-height Dark Map behind Bottom Sheet */}
+      <div className="relative h-[calc(100vh-76px)] w-full overflow-hidden">
+        <MapPlaceholder
+          variant="fullbleed"
+          theme="dark"
+          sellers={filteredSellers}
+          selectedId={selectedSellerId}
+          userCoords={userCoords}
+          onSelectSeller={(s) => {
+            setSelectedSellerId(s.id);
+            setSheetExpanded(true);
+          }}
+          radiusKm={5}
+        />
 
-      {/* Active Product & Enquiry Details Banner */}
-      <section className="card mb-6 p-4 sm:p-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-4">
-            <div className="h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-[#F4F5F7]">
-              <img
-                src={product.image}
-                alt={product.name}
-                className="h-full w-full object-contain p-1.5"
-              />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge status="sample" label="Selected Product" />
-                <span className="text-xs text-slate-500">{product.category}</span>
-              </div>
-              <h2 className="mt-1 truncate text-lg font-bold text-slate-900">{product.name}</h2>
-              {product.priceRange && (
-                <p className="text-xs text-slate-500">
-                  Est. local range {formatCurrency(product.priceRange.min)} –{' '}
-                  {formatCurrency(product.priceRange.max)}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <select
-              value={product.id}
-              onChange={(e) => {
-                const found = SAMPLE_PRODUCTS.find((p) => p.id === e.target.value);
-                if (found) setSelectedProduct(found);
-              }}
-              aria-label="Switch product"
-              className="input-field w-auto py-2 text-xs font-medium"
-            >
-              {SAMPLE_PRODUCTS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  Switch: {p.name}
-                </option>
-              ))}
-            </select>
-            <Link to="/customer/scan" className="btn-secondary py-2">
-              <Camera className="h-4 w-4" />
-              New Scan
-            </Link>
-          </div>
-        </div>
-
-        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600">Quantity</label>
-            <input
-              type="number"
-              min="1"
-              max="10000"
-              value={quantity}
-              onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
-              className="input-field py-2 text-xs"
-            />
-          </div>
-          <div className="sm:col-span-3">
-            <label className="mb-1 block text-xs font-medium text-slate-600">
-              Optional message sent with enquiry
-            </label>
+        {/* Floating Top Search Bar over Dark Map */}
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-[400] space-y-2">
+          <div className="pointer-events-auto flex items-center gap-2 rounded-2xl border border-white/10 bg-[#0E0E15]/90 p-2 shadow-2xl backdrop-blur-xl">
+            <Search className="ml-2 h-4 w-4 shrink-0 text-violet-400" />
             <input
               type="text"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g., Looking for black color for pickup today evening"
-              className="input-field py-2 text-xs"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder={`Search nearby for ${product.name}...`}
+              className="min-w-0 flex-1 bg-transparent py-1 text-xs text-white placeholder:text-slate-400 focus:outline-none"
             />
+            <button
+              type="button"
+              onClick={handleLocateMe}
+              disabled={locating}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-500/20 text-violet-300"
+              title="Use GPS location"
+              aria-label="Use GPS location"
+            >
+              {locating ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <LocateFixed className="h-4 w-4" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={fetchData}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-slate-300"
+              title="Refresh shops"
+              aria-label="Refresh shops"
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
+            </button>
           </div>
-        </div>
-      </section>
 
-      {/* Filter Bar */}
-      <section className="card mb-6 p-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              Type:
-            </span>
+          {/* Filter Pills */}
+          <div className="pointer-events-auto flex gap-1.5 overflow-x-auto pb-0.5">
             {[
-              { id: 'all', label: 'All Sellers' },
+              { id: 'all', label: 'All' },
               { id: 'retailer', label: 'Retailers' },
               { id: 'wholesaler', label: 'Wholesalers' },
             ].map((tab) => (
@@ -319,94 +254,152 @@ export default function NearbyResultsPage() {
                 type="button"
                 onClick={() => setSellerType(tab.id)}
                 className={cn(
-                  'rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                  'shrink-0 rounded-full px-3 py-1 text-[11px] font-bold backdrop-blur-md transition-colors',
                   sellerType === tab.id
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
+                    ? 'bg-violet-500 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]'
+                    : 'border border-white/10 bg-[#0E0E15]/85 text-slate-300'
                 )}
               >
                 {tab.label}
               </button>
             ))}
           </div>
-
-          <div className="relative w-full lg:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Filter shop or city..."
-              className="input-field py-2 pl-9 text-xs"
-            />
-          </div>
         </div>
-      </section>
 
-      {/* Main Split: Seller List + Map Placeholder */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-7">
-          {loading ? (
-            <LoadingState
-              title="Loading active sellers..."
-              description="Fetching approved local shops from Supabase."
-            />
-          ) : filteredSellers.length === 0 ? (
-            <EmptyState
-              icon={Store}
-              title={
-                shops.length === 0 ? 'No active shops yet' : 'No matching sellers found'
-              }
-              description={
-                shops.length === 0
-                  ? 'Approve a seller shop from the Admin dashboard so customers can discover it and send enquiries.'
-                  : 'Try clearing your search or switching seller type.'
-              }
-              actionLabel={shops.length === 0 ? 'Refresh' : 'Reset Filters'}
-              onAction={shops.length === 0 ? fetchShops : resetFilters}
-            />
-          ) : (
-            filteredSellers.map((seller) => (
-              <SellerCard
-                key={seller.id}
-                seller={seller}
-                selected={selectedSellerId === seller.id}
-                enquirySent={sentShopIds.includes(seller.id)}
-                submitting={submittingShopId === seller.id}
-                onSelect={(s) => setSelectedSellerId(s.id)}
-                onEnquire={handleEnquire}
-                onCall={handleCall}
-              />
-            ))
+        {/* Airbnb / Wolt-style Rounded Dark Bottom Sheet over Map */}
+        <section
+          className={cn(
+            'absolute inset-x-0 bottom-0 z-[450] flex flex-col rounded-t-[2rem] border-t border-white/10 bg-[#12121A]/98 shadow-[0_-16px_48px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-all duration-300',
+            sheetExpanded ? 'h-[58%]' : 'h-[118px]'
           )}
-        </div>
-
-        <div className="lg:col-span-5">
-          <div className="lg:sticky lg:top-24">
-            <MapPlaceholder
-              sellers={filteredSellers}
-              selectedId={selectedSellerId}
-              userCoords={userCoords}
-              onLocateMe={handleLocateMe}
-              locating={locating}
-              onSelectSeller={(s) => {
-                setSelectedSellerId(s.id);
-              }}
-              radiusKm={5}
-            />
-
-            <div className="card mt-4 p-4">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Privacy Protection
-              </h4>
-              <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                Your phone number and email are kept hidden when you send an enquiry. They are
-                shared only after an active seller replies <strong>YES, Available</strong>.
-              </p>
+        >
+          {/* Handle / Toggle */}
+          <button
+            type="button"
+            onClick={() => setSheetExpanded((p) => !p)}
+            className="flex w-full flex-col items-center gap-1.5 px-5 pb-2.5 pt-3 text-left"
+          >
+            <span className="h-1 w-10 rounded-full bg-white/20" />
+            <div className="flex w-full items-center justify-between">
+              <div>
+                <p className="font-display text-sm font-extrabold text-white">
+                  {filteredSellers.length} nearby{' '}
+                  {filteredSellers.length === 1 ? 'shop' : 'shops'}
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  Matching: <span className="text-violet-300">{product.name}</span>
+                </p>
+              </div>
+              {sheetExpanded ? (
+                <ChevronDown className="h-4 w-4 text-slate-400" />
+              ) : (
+                <ChevronUp className="h-4 w-4 text-slate-400" />
+              )}
             </div>
+          </button>
+
+          {/* Shop Listing Cards inside Bottom Sheet */}
+          <div className="flex-1 space-y-2.5 overflow-y-auto px-4 pb-5">
+            {loading ? (
+              <div className="py-8 text-center text-xs text-slate-400">Loading shops...</div>
+            ) : filteredSellers.length === 0 ? (
+              <div className="rounded-2xl border border-white/[0.07] bg-[#1A1A26] p-5 text-center">
+                <p className="text-sm font-bold text-white">No active shops yet</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Approved local retailers &amp; wholesalers will appear here and on the map.
+                </p>
+              </div>
+            ) : (
+              filteredSellers.map((seller) => {
+                const enquiry = enquiriesByShop[seller.id] || null;
+                const isSelected = selectedSellerId === seller.id;
+                return (
+                  <article
+                    key={seller.id}
+                    onClick={() => setSelectedSellerId(seller.id)}
+                    className={cn(
+                      'rounded-2xl border p-3.5 transition-all',
+                      isSelected
+                        ? 'border-violet-400/50 bg-[#1B1B29]'
+                        : 'border-white/[0.07] bg-[#171722]'
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-300">
+                            {seller.type}
+                          </span>
+                          {enquiry && <StatusPill status={enquiry.status} />}
+                        </div>
+                        <Link
+                          to={`/shop/${seller.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="mt-1.5 block truncate font-display text-sm font-bold text-white hover:text-violet-300"
+                        >
+                          {seller.name}
+                        </Link>
+                        <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400">
+                          <MapPin className="h-3 w-3 shrink-0 text-violet-400" />
+                          <span className="truncate">{seller.city || seller.address}</span>
+                        </p>
+                      </div>
+
+                      <div className="shrink-0 text-right">
+                        {seller.distanceKm != null && (
+                          <span className="inline-block rounded-full bg-violet-500/20 px-2 py-0.5 text-[10px] font-bold text-violet-300">
+                            {formatDistance(seller.distanceKm)}
+                          </span>
+                        )}
+                        {enquiry?.quotedPrice != null && (
+                          <p className="mt-1 font-display text-xs font-extrabold text-emerald-300">
+                            {formatCurrency(enquiry.quotedPrice, enquiry.currency || 'INR')}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={Boolean(enquiry) || submittingShopId === seller.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleEnquire(seller);
+                        }}
+                        className={cn(
+                          'flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors',
+                          enquiry
+                            ? 'bg-white/[0.06] text-slate-400'
+                            : 'bg-violet-500 text-white hover:bg-violet-400'
+                        )}
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        {enquiry
+                          ? enquiry.status === 'confirmed'
+                            ? 'Confirmed YES'
+                            : enquiry.status === 'unavailable'
+                              ? 'Unavailable'
+                              : 'Awaiting Reply'
+                          : submittingShopId === seller.id
+                            ? 'Asking...'
+                            : 'Ask Availability'}
+                      </button>
+                      <Link
+                        to={`/shop/${seller.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.09]"
+                      >
+                        Shop
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })
+            )}
           </div>
-        </div>
+        </section>
       </div>
-    </DashboardLayout>
+    </AppShell>
   );
 }

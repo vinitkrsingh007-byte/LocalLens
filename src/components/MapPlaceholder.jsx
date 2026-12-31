@@ -32,9 +32,31 @@ function isValidCoord(lat, lng) {
   );
 }
 
-function createShopPinIcon({ type, selected }) {
-  const bg = selected ? '#be123c' : type === 'wholesaler' ? '#0f172a' : '#e11d48';
-  const size = selected ? 34 : 28;
+function createShopPinIcon({ type, selected, dark = false }) {
+  if (dark) {
+    const bg = selected ? '#A78BFA' : type === 'wholesaler' ? '#334155' : '#8B5CF6';
+    const size = selected ? 38 : 30;
+    return L.divIcon({
+      className: 'locallens-shop-pin',
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size],
+      popupAnchor: [0, -size + 2],
+      html: `<div style="
+        width:${size}px;height:${size}px;border-radius:9999px 9999px 9999px 0;
+        background:${bg};transform:rotate(-45deg);border:2.5px solid #0B0B10;
+        box-shadow:0 0 18px ${selected ? 'rgba(167,139,250,0.75)' : 'rgba(139,92,246,0.55)'};
+        display:flex;align-items:center;justify-content:center;
+      "><div style="
+        width:${Math.round(size * 0.34)}px;height:${Math.round(size * 0.34)}px;
+        border-radius:9999px;background:#FFFFFF;transform:rotate(45deg);
+      "></div></div>`,
+    });
+  }
+
+  const bg = selected ? '#123D32' : type === 'wholesaler' ? '#252B29' : '#123D32';
+  const dot = selected ? '#B7E36B' : '#FFFFFF';
+  const ring = selected ? '#B7E36B' : '#FFFFFF';
+  const size = selected ? 36 : 28;
   return L.divIcon({
     className: 'locallens-shop-pin',
     iconSize: [size, size],
@@ -42,23 +64,34 @@ function createShopPinIcon({ type, selected }) {
     popupAnchor: [0, -size + 2],
     html: `<div style="
       width:${size}px;height:${size}px;border-radius:9999px 9999px 9999px 0;
-      background:${bg};transform:rotate(-45deg);border:2.5px solid #ffffff;
-      box-shadow:0 4px 12px rgba(15,23,42,0.3);display:flex;align-items:center;justify-content:center;
+      background:${bg};transform:rotate(-45deg);border:2.5px solid ${ring};
+      box-shadow:0 4px 14px rgba(18,61,50,0.34);display:flex;align-items:center;justify-content:center;
     "><div style="
       width:${Math.round(size * 0.34)}px;height:${Math.round(size * 0.34)}px;
-      border-radius:9999px;background:#ffffff;transform:rotate(45deg);
+      border-radius:9999px;background:${dot};transform:rotate(45deg);
     "></div></div>`,
   });
 }
 
-function createUserDotIcon() {
+function createUserDotIcon(dark = false) {
+  if (dark) {
+    return L.divIcon({
+      className: 'locallens-user-dot',
+      iconSize: [18, 18],
+      iconAnchor: [9, 9],
+      html: `<div style="
+        width:18px;height:18px;border-radius:9999px;background:#A78BFA;
+        border:3px solid #0B0B10;box-shadow:0 0 0 8px rgba(139,92,246,0.32);
+      "></div>`,
+    });
+  }
   return L.divIcon({
     className: 'locallens-user-dot',
     iconSize: [18, 18],
     iconAnchor: [9, 9],
     html: `<div style="
-      width:18px;height:18px;border-radius:9999px;background:#2563eb;
-      border:3px solid #ffffff;box-shadow:0 0 0 6px rgba(37,99,235,0.22);
+      width:18px;height:18px;border-radius:9999px;background:#B7E36B;
+      border:3px solid #123D32;box-shadow:0 0 0 7px rgba(183,227,107,0.35);
     "></div>`,
   });
 }
@@ -72,8 +105,10 @@ export default function MapPlaceholder({
   locating = false,
   radiusKm = 5,
   variant = 'card',
+  theme = 'light',
   className = '',
 }) {
+  const isDark = theme === 'dark';
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markersLayerRef = useRef(null);
@@ -91,11 +126,20 @@ export default function MapPlaceholder({
       zoomControl: false,
     });
 
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
+    if (!isDark) {
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
+    }
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const tileUrl = isDark
+      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+      : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const attribution = isDark
+      ? '&copy; OpenStreetMap &copy; CARTO'
+      : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+
+    L.tileLayer(tileUrl, {
       maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      attribution,
     }).addTo(map);
 
     markersLayerRef.current = L.layerGroup().addTo(map);
@@ -109,7 +153,7 @@ export default function MapPlaceholder({
       mapRef.current = null;
       markersLayerRef.current = null;
     };
-  }, [variant]);
+  }, [variant, isDark]);
 
   // Update markers, user GPS dot, radius circle, and bounds
   useEffect(() => {
@@ -127,14 +171,14 @@ export default function MapPlaceholder({
 
       L.circle([uLat, uLng], {
         radius: Math.max(0.5, Number(radiusKm) || 5) * 1000,
-        color: '#e11d48',
+        color: isDark ? '#A78BFA' : '#123D32',
         weight: 1.5,
         dashArray: '6 6',
-        fillColor: '#e11d48',
-        fillOpacity: 0.06,
+        fillColor: isDark ? '#8B5CF6' : '#B7E36B',
+        fillOpacity: isDark ? 0.16 : 0.14,
       }).addTo(layer);
 
-      L.marker([uLat, uLng], { icon: createUserDotIcon() })
+      L.marker([uLat, uLng], { icon: createUserDotIcon(isDark) })
         .bindPopup('<strong>Your Location</strong>')
         .addTo(layer);
     }
@@ -150,20 +194,29 @@ export default function MapPlaceholder({
       const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${lat},${lng}`)}`;
 
       const marker = L.marker([lat, lng], {
-        icon: createShopPinIcon({ type: seller.type, selected: isSelected }),
+        icon: createShopPinIcon({ type: seller.type, selected: isSelected, dark: isDark }),
         zIndexOffset: isSelected ? 1000 : 0,
       });
 
+      const titleColor = isDark ? '#F8FAFC' : '#0f172a';
+      const subColor = isDark ? '#94A3B8' : '#64748b';
+      const bodyColor = isDark ? '#CBD5E1' : '#475569';
+      const linkColor = isDark ? '#A78BFA' : '#123D32';
+
       marker.bindPopup(`
         <div style="min-width:170px;font-family:system-ui,-apple-system,sans-serif;">
-          <div style="font-weight:700;font-size:13px;color:#0f172a;">${escapeHtml(seller.name)}</div>
-          <div style="font-size:11px;color:#64748b;margin-top:2px;">
+          <div style="font-weight:700;font-size:13px;color:${titleColor};">${escapeHtml(seller.name)}</div>
+          <div style="font-size:11px;color:${subColor};margin-top:2px;">
             ${escapeHtml(seller.type === 'wholesaler' ? 'Wholesaler' : 'Retailer')}${distText}
           </div>
-          <div style="font-size:11px;color:#475569;margin-top:4px;">${escapeHtml(seller.address || seller.city || '')}</div>
+          <div style="font-size:11px;color:${bodyColor};margin-top:4px;">${escapeHtml(seller.address || seller.city || '')}</div>
+          <a href="/shop/${encodeURIComponent(seller.id)}"
+             style="display:inline-block;margin-top:7px;margin-right:10px;font-size:11px;font-weight:700;color:${linkColor};text-decoration:none;">
+            View Shop &rarr;
+          </a>
           <a href="${dirUrl}" target="_blank" rel="noopener noreferrer"
-             style="display:inline-block;margin-top:7px;font-size:11px;font-weight:600;color:#e11d48;text-decoration:none;">
-            Open Directions &rarr;
+             style="display:inline-block;margin-top:7px;font-size:11px;font-weight:600;color:${subColor};text-decoration:none;">
+            Directions
           </a>
         </div>
       `);
@@ -243,18 +296,18 @@ export default function MapPlaceholder({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-[11px] text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#252B29]/10 bg-[#F7F7F0] px-4 py-2.5 text-[11px] text-muted">
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-brand-600" />
             Retailer
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-900" />
+            <span className="h-2.5 w-2.5 rounded-full bg-charcoal" />
             Wholesaler
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
+            <span className="h-2.5 w-2.5 rounded-full bg-limeaccent-300 ring-2 ring-brand-600" />
             You
           </span>
         </div>

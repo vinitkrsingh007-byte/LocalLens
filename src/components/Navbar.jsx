@@ -1,17 +1,10 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, Camera, ChevronDown, Store, User, ShieldCheck } from 'lucide-react';
+import { Menu, X, Download } from 'lucide-react';
 import BrandLogo from './BrandLogo';
-
-const PORTAL_LINKS = [
-  { label: 'Customer Dashboard', to: '/customer/dashboard', icon: User, desc: 'Search, scan & browse nearby' },
-  { label: 'Seller Dashboard', to: '/seller/dashboard', icon: Store, desc: 'Reply YES/NO to live enquiries' },
-  { label: 'Admin Dashboard', to: '/admin/dashboard', icon: ShieldCheck, desc: 'Monitor shops & platform activity' },
-];
 
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [portalOpen, setPortalOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -28,99 +21,65 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-[#103A2E]/10 bg-[#FAF6EE]/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <BrandLogo to="/" />
 
-        {/* Desktop Nav */}
+        {/* Pure Info Navigation (no task/scan buttons on website) */}
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
           <button
             type="button"
+            onClick={() => handleAnchor('about')}
+            className="rounded-full px-4 py-2 text-sm font-medium text-[#1E2623]/80 transition-colors hover:bg-white hover:text-[#103A2E]"
+          >
+            About
+          </button>
+          <button
+            type="button"
             onClick={() => handleAnchor('how-it-works')}
-            className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            className="rounded-full px-4 py-2 text-sm font-medium text-[#1E2623]/80 transition-colors hover:bg-white hover:text-[#103A2E]"
           >
-            How it works
+            How It Works
           </button>
           <button
             type="button"
-            onClick={() => handleAnchor('features')}
-            className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            onClick={() => handleAnchor('for-businesses')}
+            className="rounded-full px-4 py-2 text-sm font-medium text-[#1E2623]/80 transition-colors hover:bg-white hover:text-[#103A2E]"
           >
-            Features
+            For Businesses
           </button>
           <button
             type="button"
-            onClick={() => handleAnchor('benefits')}
-            className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            onClick={() => handleAnchor('download')}
+            className="rounded-full px-4 py-2 text-sm font-medium text-[#1E2623]/80 transition-colors hover:bg-white hover:text-[#103A2E]"
           >
-            Benefits
+            Get the App
           </button>
-
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setPortalOpen((prev) => !prev)}
-              onBlur={() => setTimeout(() => setPortalOpen(false), 160)}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
-              aria-expanded={portalOpen}
-            >
-              Dashboards
-              <ChevronDown className="h-4 w-4 text-slate-400" />
-            </button>
-
-            {portalOpen && (
-              <div className="absolute left-0 top-full mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-2 shadow-card-hover">
-                <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Portals
-                </p>
-                {PORTAL_LINKS.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.to}
-                      to={item.to}
-                      onClick={() => setPortalOpen(false)}
-                      className="flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-brand-50/70"
-                    >
-                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      <span>
-                        <span className="block text-sm font-semibold text-slate-900">
-                          {item.label}
-                        </span>
-                        <span className="block text-xs text-slate-500">{item.desc}</span>
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </div>
         </nav>
 
         {/* Desktop Actions */}
-        <div className="hidden items-center gap-2.5 md:flex">
+        <div className="hidden items-center gap-3 md:flex">
           <Link
-            to="/customer/scan"
-            className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-brand-700 transition-colors hover:bg-brand-50"
+            to="/login"
+            className="text-sm font-semibold text-[#103A2E] transition-opacity hover:opacity-75"
           >
-            <Camera className="h-4 w-4" />
-            Scan Product
-          </Link>
-          <Link to="/login" className="btn-secondary px-4 py-2">
             Log in
           </Link>
-          <Link to="/signup" className="btn-primary px-4 py-2">
-            Get started
-          </Link>
+          <button
+            type="button"
+            onClick={() => handleAnchor('download')}
+            className="inline-flex items-center gap-2 rounded-full bg-[#103A2E] px-5 py-2.5 text-sm font-bold text-[#FAF6EE] shadow-sm transition-all hover:bg-[#0B2A21]"
+          >
+            <Download className="h-4 w-4 text-[#C4E97A]" />
+            Download App
+          </button>
         </div>
 
-        {/* Mobile Toggle */}
+        {/* Mobile Menu Button */}
         <button
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 md:hidden"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#103A2E]/15 bg-white text-[#103A2E] md:hidden"
           aria-label="Toggle menu"
           aria-expanded={mobileOpen}
         >
@@ -130,48 +89,25 @@ export default function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 pb-5 pt-3 md:hidden">
+        <div className="border-t border-[#103A2E]/10 bg-white px-4 pb-5 pt-3 md:hidden">
           <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => handleAnchor('how-it-works')}
-              className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-100"
-            >
-              How it works
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAnchor('features')}
-              className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-100"
-            >
-              Features
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAnchor('benefits')}
-              className="block w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-100"
-            >
-              Benefits
-            </button>
-          </div>
-
-          <div className="my-3 border-t border-slate-100 pt-3">
-            <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Preview Dashboards
-            </p>
-            {PORTAL_LINKS.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                onClick={() => setMobileOpen(false)}
-                className="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-brand-50 hover:text-brand-700"
+            {[
+              { id: 'about', label: 'About LocalLens' },
+              { id: 'how-it-works', label: 'How It Works' },
+              { id: 'for-businesses', label: 'For Businesses' },
+              { id: 'download', label: 'Download App' },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleAnchor(item.id)}
+                className="block w-full rounded-2xl px-4 py-2.5 text-left text-sm font-semibold text-[#1E2623] hover:bg-[#FAF6EE]"
               >
                 {item.label}
-              </Link>
+              </button>
             ))}
           </div>
-
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-[#103A2E]/10 pt-4">
             <Link
               to="/login"
               onClick={() => setMobileOpen(false)}
@@ -179,13 +115,14 @@ export default function Navbar() {
             >
               Log in
             </Link>
-            <Link
-              to="/signup"
-              onClick={() => setMobileOpen(false)}
-              className="btn-primary w-full"
+            <button
+              type="button"
+              onClick={() => handleAnchor('download')}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#103A2E] px-4 py-2.5 text-sm font-bold text-white"
             >
-              Get started
-            </Link>
+              <Download className="h-4 w-4 text-[#C4E97A]" />
+              Get App
+            </button>
           </div>
         </div>
       )}

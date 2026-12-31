@@ -147,8 +147,8 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F6F7F9]">
-      <header className="border-b border-slate-200/70 bg-white/90 backdrop-blur-md">
+    <div className="flex min-h-screen flex-col bg-ivory">
+      <header className="border-b border-[#252B29]/10 bg-ivory/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <BrandLogo to="/" />
           <Link to="/login" className="text-sm font-medium text-slate-600 hover:text-slate-900">
@@ -159,10 +159,10 @@ export default function SignupPage() {
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 items-center justify-center px-4 py-8 sm:px-6 lg:py-12">
         <div className="grid w-full grid-cols-1 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-elevated lg:grid-cols-12">
-          <div className="hidden flex-col justify-between bg-slate-950 p-10 text-white lg:col-span-4 lg:flex">
+          <div className="hidden flex-col justify-between bg-brand-600 p-10 text-white lg:col-span-4 lg:flex">
             <div>
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-rose-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-limeaccent-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-limeaccent-300" />
                 Join LocalLens
               </span>
               <h2 className="mt-6 font-display text-3xl font-extrabold leading-tight tracking-tight">
@@ -170,13 +170,13 @@ export default function SignupPage() {
                   ? 'Put your local store on the map.'
                   : 'Discover stock right around the corner.'}
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-slate-400">
+              <p className="mt-3 text-sm leading-relaxed text-white/75">
                 {role === 'seller'
                   ? 'Pin your storefront on OpenStreetMap, publish catalog products for smart search, and reply YES or NO to ready-to-buy shoppers.'
                   : 'Search products by photo or text, compare retailers and wholesalers nearby, and get real-time availability replies.'}
               </p>
             </div>
-            <div className="space-y-2.5 border-t border-white/10 pt-6 text-xs font-medium text-slate-300">
+            <div className="space-y-2.5 border-t border-white/15 pt-6 text-xs font-medium text-white/85">
               <p>✓ Free to join for shoppers &amp; sellers</p>
               <p>✓ Protected by Row Level Security (RLS)</p>
               <p>✓ Installable Android PWA</p>

@@ -10,8 +10,8 @@
   }
 
   body {
-    background-color: #f6f7f9;
-    color: #0f172a;
+    background-color: #f7f7f0;
+    color: #252b29;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
@@ -25,51 +25,304 @@
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(225,29,72,0.35),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-150 hover:bg-brand-700 hover:shadow-[0_6px_18px_-4px_rgba(225,29,72,0.45)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_2px_6px_rgba(18,61,50,0.22)] transition-all duration-150 hover:bg-brand-700 hover:shadow-[0_8px_20px_-6px_rgba(18,61,50,0.38)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-lime {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-limeaccent-300 px-5 py-2.5 text-sm font-bold text-brand-900 shadow-sm transition-all duration-150 hover:bg-limeaccent-400 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200/90 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:border-slate-300 hover:bg-slate-50 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-[#252B29]/15 bg-white px-5 py-2.5 text-sm font-semibold text-charcoal shadow-[0_1px_2px_rgba(18,61,50,0.04)] transition-all duration-150 hover:border-brand-600/30 hover:bg-[#F7F7F0] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-dark {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-slate-800 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-charcoal px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-brand-900 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-soft {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 ring-1 ring-inset ring-brand-200/50 transition-all duration-150 hover:bg-brand-100/80 active:scale-[0.985];
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-600 ring-1 ring-inset ring-brand-200/70 transition-all duration-150 hover:bg-brand-100 active:scale-[0.985];
   }
 
   .card {
-    @apply rounded-2xl border border-slate-200/75 bg-white shadow-card;
+    @apply rounded-2xl border border-[#252B29]/10 bg-white shadow-card;
   }
 
   .card-hover {
-    @apply rounded-2xl border border-slate-200/75 bg-white shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300/80 hover:shadow-card-hover;
+    @apply rounded-2xl border border-[#252B29]/10 bg-white shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-600/25 hover:shadow-card-hover;
   }
 
   .input-field {
-    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.02)] placeholder:text-slate-400 transition-all duration-150 hover:border-slate-300 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10;
+    @apply w-full rounded-xl border border-[#252B29]/15 bg-white px-3.5 py-2.5 text-sm text-charcoal placeholder:text-muted/80 transition-all duration-150 hover:border-brand-600/30 focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-600/10;
   }
 
   .label-text {
-    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600;
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-charcoal/80;
   }
 
   .bg-dot-subtle {
-    background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+    background-image: radial-gradient(rgba(18, 61, 50, 0.09) 1px, transparent 1px);
     background-size: 24px 24px;
   }
 }
 
-/* Clean custom Leaflet popup styling */
 .leaflet-popup-content-wrapper {
-  border-radius: 14px !important;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14) !important;
-  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 16px !important;
+  box-shadow: 0 14px 32px rgba(18, 61, 50, 0.16) !important;
+  border: 1px solid rgba(18, 61, 50, 0.12);
 }
 
-/* Subtle custom scrollbar */
+/* Dark App theme overrides (strictly scoped to .theme-app) */
+.theme-app {
+  background-color: #0b0b10;
+  color: #f8fafc;
+}
+
+.theme-app .leaflet-popup-content-wrapper {
+  background: #15151e !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(167, 139, 250, 0.25) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55) !important;
+}
+
+.theme-app .leaflet-popup-tip {
+  background: #15151e !important;
+}
+
+.theme-app .leaflet-control-zoom a {
+  background-color: #15151e !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+.theme-app .leaflet-control-attribution {
+  background: rgba(11, 11, 16, 0.72) !important;
+  color: #94a3b8 !important;
+}
+
+.theme-app .leaflet-control-attribution a {
+  color: #a78bfa !important;
+}
+
+/* Smooth scrolling category marquee on Website */
+@keyframes ll-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-ll-marquee {
+  display: flex;
+  width: max-content;
+  animation: ll-marquee 28s linear infinite;
+}
+
+.animate-ll-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* AI Camera Scanning Laser Animation on App */
+@keyframes ll-scan-laser {
+  0% {
+    top: 8%;
+    opacity: 0.4;
+  }
+  50% {
+    top: 88%;
+    opacity: 1;
+  }
+  100% {
+    top: 8%;
+    opacity: 0.4;
+  }
+}
+
+.animate-ll-scan-laser {
+  animation: ll-scan-laser 2.2s ease-in-out infinite;
+}
+
+/* Soft camera button pulse glow */
+@keyframes ll-violet-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgba(139, 92, 246, 0);
+  }
+}
+
+.animate-ll-violet-pulse {
+  animation: ll-violet-pulse 2.2s ease-in-out infinite;
+}
+
+/* Living phone showcase animations (Website #download section) */
+@keyframes ll-phone-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(1.2deg);
+  }
+}
+
+.animate-ll-phone-float {
+  animation: ll-phone-float 5.2s ease-in-out infinite;
+}
+
+@keyframes ll-badge-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.animate-ll-badge-bob {
+  animation: ll-badge-bob 4s ease-in-out infinite;
+}
+
+.animate-ll-badge-bob-delay {
+  animation: ll-badge-bob 4.6s ease-in-out 1.2s infinite;
+}
+
+@keyframes ll-pin-ripple {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.animate-ll-pin-ripple {
+  animation: ll-pin-ripple 2s ease-out infinite;
+}
+
+/* Cinematic Website hero background motion */
+@keyframes ll-orb-drift-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(60px, -40px, 0) scale(1.12);
+  }
+  66% {
+    transform: translate3d(-40px, 35px, 0) scale(0.95);
+  }
+}
+
+@keyframes ll-orb-drift-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-70px, -50px, 0) scale(1.16);
+  }
+}
+
+@keyframes ll-radar-pulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.45);
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes ll-pin-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.14;
+  }
+  50% {
+    transform: translate3d(0, -18px, 0);
+    opacity: 0.28;
+  }
+}
+
+@keyframes ll-grid-pan {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 48px 48px;
+  }
+}
+
+.animate-ll-orb-a {
+  animation: ll-orb-drift-a 16s ease-in-out infinite;
+}
+
+.animate-ll-orb-b {
+  animation: ll-orb-drift-b 20s ease-in-out infinite;
+}
+
+.animate-ll-radar {
+  animation: ll-radar-pulse 6s ease-out infinite;
+}
+
+.animate-ll-radar-delay-1 {
+  animation: ll-radar-pulse 6s ease-out 2s infinite;
+}
+
+.animate-ll-radar-delay-2 {
+  animation: ll-radar-pulse 6s ease-out 4s infinite;
+}
+
+.animate-ll-pin-float {
+  animation: ll-pin-float 7s ease-in-out infinite;
+}
+
+.animate-ll-grid-pan {
+  background-image: radial-gradient(rgba(196, 233, 122, 0.2) 1px, transparent 1px);
+  background-size: 24px 24px;
+  animation: ll-grid-pan 18s linear infinite;
+}
+
+/* Smooth scroll-reveal transition */
+.ll-reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ll-reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ll-marquee,
+  .animate-ll-scan-laser,
+  .animate-ll-violet-pulse,
+  .animate-ll-phone-float,
+  .animate-ll-badge-bob,
+  .animate-ll-badge-bob-delay,
+  .animate-ll-pin-ripple,
+  .animate-ll-orb-a,
+  .animate-ll-orb-b,
+  .animate-ll-radar,
+  .animate-ll-radar-delay-1,
+  .animate-ll-radar-delay-2,
+  .animate-ll-pin-float,
+  .animate-ll-grid-pan {
+    animation: none;
+  }
+  .ll-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -80,10 +333,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #c5ccc7;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #9aa69e;
 }

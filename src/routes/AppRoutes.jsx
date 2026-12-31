@@ -11,10 +11,12 @@ import NotFoundPage from '../pages/public/NotFoundPage';
 import CustomerDashboard from '../pages/customer/CustomerDashboard';
 import ProductScanPage from '../pages/customer/ProductScanPage';
 import NearbyResultsPage from '../pages/customer/NearbyResultsPage';
+import ProfilePage from '../pages/customer/ProfilePage';
 
 import SellerDashboard from '../pages/seller/SellerDashboard';
 import SellerEnquiriesPage from '../pages/seller/SellerEnquiriesPage';
 import SellerCatalogPage from '../pages/seller/SellerCatalogPage';
+import SellerProfilePage from '../pages/public/SellerProfilePage';
 
 import AdminDashboard from '../pages/admin/AdminDashboard';
 
@@ -37,6 +39,7 @@ export default function AppRoutes() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/shop/:shopId" element={<SellerProfilePage />} />
 
         {/* Customer (requires profiles.role === 'customer') */}
         <Route
@@ -96,6 +99,16 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute allowedRoles={['admin']}>
               <AdminDashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Shared App Profile (any signed-in role) */}
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute allowedRoles={['customer', 'seller', 'admin']}>
+              <ProfilePage />
             </ProtectedRoute>
           }
         />
