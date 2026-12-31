@@ -9,10 +9,12 @@ import {
   ImageOff,
   Loader2,
   Inbox,
+  WifiOff,
 } from 'lucide-react';
 import AppShell from '../../layouts/AppShell';
 import { shopsService, enquiryService } from '../../services/discoveryService';
 import { useRealtimeTable } from '../../hooks/useRealtimeTable';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { cn, formatRelativeTime, formatCurrency } from '../../utils/formatters';
@@ -41,6 +43,7 @@ function SellerStatusPill({ status }) {
 
 export default function SellerEnquiriesPage() {
   const { user } = useAuth();
+  const isOnline = useOnlineStatus();
   const { showToast } = useToast();
 
   const [shop, setShop] = useState(null);
@@ -109,6 +112,14 @@ export default function SellerEnquiriesPage() {
   }, [enquiries, statusFilter]);
 
   const handleRespond = async (enquiry, availability) => {
+    if (!isOnline) {
+      showToast({
+        title: "You're offline",
+        description: 'Connect to the internet to send your YES / NO reply.',
+        tone: 'info',
+      });
+      return;
+    }
     if (!shop?.id || !user?.id) return;
     const quote = quoteDrafts[enquiry.id] ?? '';
     try {
@@ -203,6 +214,13 @@ export default function SellerEnquiriesPage() {
           </button>
         ))}
       </div>
+
+      {!isOnline && (
+        <div className="mb-4 flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
+          <WifiOff className="h-4 w-4 shrink-0 text-amber-400" />
+          <span>You’re offline — connect to the internet to send YES / NO replies.</span>
+        </div>
+      )}
 
       {loadError && (
         <div className="mb-4 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-200">

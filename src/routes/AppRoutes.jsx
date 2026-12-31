@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 
 import ProtectedRoute from '../components/ProtectedRoute';
 
@@ -19,7 +19,19 @@ import SellerEnquiriesPage from '../pages/seller/SellerEnquiriesPage';
 import SellerCatalogPage from '../pages/seller/SellerCatalogPage';
 import SellerProfilePage from '../pages/public/SellerProfilePage';
 
+import AppSignupPage from '../pages/app/AppSignupPage';
+import AppShopDetailPage from '../pages/app/AppShopDetailPage';
+import AppProfilePage from '../pages/app/AppProfilePage';
+
 import AdminDashboard from '../pages/admin/AdminDashboard';
+
+// Installed app: website pages are never shown; they redirect to app screens.
+const IS_NATIVE = import.meta.env.MODE === 'app';
+
+function AppLogin() {
+  const { state } = useLocation();
+  return <Navigate to="/app" state={state} replace />;
+}
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -36,11 +48,11 @@ export default function AppRoutes() {
     <>
       <ScrollToTop />
       <Routes>
-        {/* Public Website */}
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/signup" element={<SignupPage />} />
-        <Route path="/shop/:shopId" element={<SellerProfilePage />} />
+        {/* Public Website (or pure dark App equivalents inside `build:app`) */}
+        <Route path="/" element={IS_NATIVE ? <Navigate to="/app" replace /> : <LandingPage />} />
+        <Route path="/login" element={IS_NATIVE ? <AppLogin /> : <LoginPage />} />
+        <Route path="/signup" element={IS_NATIVE ? <AppSignupPage /> : <SignupPage />} />
+        <Route path="/shop/:shopId" element={IS_NATIVE ? <AppShopDetailPage /> : <SellerProfilePage />} />
 
         {/* Dedicated Dark/Violet Mobile App Entry (PWA start_url) */}
         <Route path="/app" element={<AppEntryPage />} />
@@ -49,9 +61,13 @@ export default function AppRoutes() {
         <Route
           path="/customer/dashboard"
           element={
-            <ProtectedRoute allowedRoles={['customer']}>
-              <CustomerDashboard />
-            </ProtectedRoute>
+            IS_NATIVE ? (
+              <Navigate to="/customer/scan" replace />
+            ) : (
+              <ProtectedRoute allowedRoles={['customer']}>
+                <CustomerDashboard />
+              </ProtectedRoute>
+            )
           }
         />
         <Route
@@ -75,9 +91,13 @@ export default function AppRoutes() {
         <Route
           path="/seller/dashboard"
           element={
-            <ProtectedRoute allowedRoles={['seller']}>
-              <SellerDashboard />
-            </ProtectedRoute>
+            IS_NATIVE ? (
+              <Navigate to="/seller/enquiries" replace />
+            ) : (
+              <ProtectedRoute allowedRoles={['seller']}>
+                <SellerDashboard />
+              </ProtectedRoute>
+            )
           }
         />
         <Route
@@ -112,13 +132,13 @@ export default function AppRoutes() {
           path="/profile"
           element={
             <ProtectedRoute allowedRoles={['customer', 'seller', 'admin']}>
-              <ProfilePage />
+              {IS_NATIVE ? <AppProfilePage /> : <ProfilePage />}
             </ProtectedRoute>
           }
         />
 
         {/* Fallback */}
-        <Route path="*" element={<NotFoundPage />} />
+        <Route path="*" element={IS_NATIVE ? <Navigate to="/app" replace /> : <NotFoundPage />} />
       </Routes>
     </>
   );

@@ -5,17 +5,15 @@ import {
   SAMPLE_PRODUCTS,
   SAMPLE_ADMIN_SELLERS,
 } from '../data/mockData';
+import { loadSearchHistory, saveSearchHistory } from '../utils/offlineCache';
 
-/**
- * UI-only preview state shared across pages during Phase 1.
- * No backend persistence or fake API calls — resets on full reload.
- * Phase 2 will replace these state updates with Supabase queries/mutations.
- */
 const LocalLensContext = createContext(null);
 
 export function LocalLensProvider({ children }) {
   const [enquiries, setEnquiries] = useState(SAMPLE_ENQUIRIES);
-  const [recentSearches, setRecentSearches] = useState(SAMPLE_RECENT_SEARCHES);
+  const [recentSearches, setRecentSearches] = useState(() =>
+    loadSearchHistory(SAMPLE_RECENT_SEARCHES)
+  );
   const [selectedProduct, setSelectedProduct] = useState(SAMPLE_PRODUCTS[0]);
   const [sentEnquirySellerIds, setSentEnquirySellerIds] = useState([]);
   const [adminSellers, setAdminSellers] = useState(SAMPLE_ADMIN_SELLERS);
@@ -31,7 +29,11 @@ export function LocalLensProvider({ children }) {
   };
 
   const addRecentSearch = (entry) => {
-    setRecentSearches((prev) => [entry, ...prev].slice(0, 6));
+    setRecentSearches((prev) => {
+      const next = [entry, ...prev].slice(0, 15);
+      saveSearchHistory(next);
+      return next;
+    });
   };
 
   const markEnquirySent = (sellerId) => {

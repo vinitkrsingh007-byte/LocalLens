@@ -10,11 +10,13 @@ import {
   RotateCcw,
   Pencil,
   AlertCircle,
+  WifiOff,
 } from 'lucide-react';
 import AppShell from '../../layouts/AppShell';
 import { SAMPLE_PRODUCTS } from '../../data/mockData';
 import { productService } from '../../services/discoveryService';
 import { useLocalLens } from '../../hooks/useLocalLensState';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useToast } from '../../hooks/useToast';
 import { validateImageFile } from '../../utils/validators';
 import { cn } from '../../utils/formatters';
@@ -23,6 +25,7 @@ export default function ProductScanPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const isOnline = useOnlineStatus();
   const { setSelectedProduct, addRecentSearch } = useLocalLens();
 
   const fileInputRef = useRef(null);
@@ -152,6 +155,16 @@ export default function ProductScanPage() {
       return;
     }
 
+    if (!isOnline) {
+      setScanError("You're offline — connect to the internet to run AI product scan.");
+      showToast({
+        title: "You're offline",
+        description: 'Connect to the internet to scan with AI.',
+        tone: 'info',
+      });
+      return;
+    }
+
     setScanState('loading');
     try {
       const identified = await productService.identifyProductFromImage(previewUrl);
@@ -213,7 +226,7 @@ export default function ProductScanPage() {
       />
 
       {/* Camera-first Viewfinder */}
-      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[2rem] border border-white/10 bg-[#15151E]">
+      <div className="relative h-[42vh] min-h-[260px] w-full overflow-hidden rounded-[2rem] border border-white/10 bg-[#15151E]">
         {cameraActive ? (
           <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover" />
         ) : previewUrl ? (
@@ -232,7 +245,7 @@ export default function ProductScanPage() {
             </div>
             <p className="mt-5 font-display text-lg font-bold text-white">Point at any product</p>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-              Tap the violet camera button below or upload a photo from your gallery.
+              Take a photo or upload one from your gallery.
             </p>
           </div>
         )}
@@ -273,7 +286,13 @@ export default function ProductScanPage() {
         <canvas ref={canvasRef} className="hidden" />
       </div>
 
-      {/* Errors */}
+      {/* Errors / Offline notice */}
+      {!isOnline && (
+        <div className="mb-3 flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+          <WifiOff className="h-4 w-4 shrink-0 text-amber-400" />
+          <span>You’re offline — AI scan needs internet. Saved searches stay available.</span>
+        </div>
+      )}
       {(cameraError || scanError) && (
         <div className="mt-3 flex items-start gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />

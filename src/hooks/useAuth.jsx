@@ -9,6 +9,11 @@ import {
 } from 'react';
 import { authService } from '../services/authService';
 import { isSupabaseConfigured } from '../services/supabaseClient';
+import {
+  saveOfflineProfile,
+  loadOfflineProfile,
+  clearOfflineProfile,
+} from '../utils/offlineCache';
 
 const AuthContext = createContext(null);
 
@@ -42,6 +47,9 @@ export function AuthProvider({ children }) {
 
     try {
       const nextProfile = await authService.fetchProfile(userId);
+      if (nextProfile) {
+        saveOfflineProfile(userId, nextProfile);
+      }
       if (isMountedRef.current && seq === fetchSeqRef.current) {
         setProfile(nextProfile ?? null);
         setProfileError(
@@ -50,6 +58,15 @@ export function AuthProvider({ children }) {
       }
       return nextProfile ?? null;
     } catch (err) {
+      // Offline fallback: reuse the last verified profile after one successful login
+      const cachedProfile = loadOfflineProfile(userId);
+      if (cachedProfile) {
+        if (isMountedRef.current && seq === fetchSeqRef.current) {
+          setProfile(cachedProfile);
+          setProfileError('');
+        }
+        return cachedProfile;
+      }
       if (isMountedRef.current && seq === fetchSeqRef.current) {
         setProfile(null);
         setProfileError(err?.message || 'Unable to load your account profile.');
@@ -173,6 +190,7 @@ export function AuthProvider({ children }) {
 
   const signOut = useCallback(async () => {
     await authService.signOut();
+    clearOfflineProfile();
     fetchSeqRef.current += 1;
     setSession(null);
     setUser(null);

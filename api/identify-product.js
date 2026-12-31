@@ -68,6 +68,16 @@ async function verifySupabaseBearer(req) {
 }
 
 export default async function handler(req, res) {
+  // Allow the installed Android app (Capacitor serves it from https://localhost).
+  if (req.headers?.origin === 'https://localhost') {
+    res.setHeader('Access-Control-Allow-Origin', 'https://localhost');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204;
+      return res.end();
+    }
+  }
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return sendJson(res, 405, { error: 'Method not allowed. Use POST.' });

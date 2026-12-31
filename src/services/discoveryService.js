@@ -133,7 +133,7 @@ export const productService = {
       accessToken = data?.session?.access_token || '';
     }
 
-    const response = await fetch('/api/identify-product', {
+    const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || ''}/api/identify-product`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

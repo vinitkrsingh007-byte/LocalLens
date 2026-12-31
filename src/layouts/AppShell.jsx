@@ -1,5 +1,6 @@
-import { NavLink, Link } from 'react-router-dom';
-import { ScanLine, Search, User, Inbox, Package, ShieldCheck, ArrowLeft } from 'lucide-react';
+import { NavLink } from 'react-router-dom';
+import { ScanLine, Search, User, Inbox, Package, ShieldCheck, WifiOff } from 'lucide-react';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { cn } from '../utils/formatters';
 
 const TABS_BY_ROLE = {
@@ -20,8 +21,9 @@ const TABS_BY_ROLE = {
 };
 
 /**
- * Dark, violet-accent, 390px-first mobile AppShell.
- * Visually distinct from the cream & deep-green Website.
+ * Dark, violet-accent mobile-first AppShell.
+ * Contains zero website links so the installed app stays 100% separate.
+ * Includes safe-area bottom padding so the fixed bottom nav never hides content.
  */
 export default function AppShell({
   role = 'customer',
@@ -33,23 +35,14 @@ export default function AppShell({
   children,
 }) {
   const tabs = TABS_BY_ROLE[role] || TABS_BY_ROLE.customer;
+  const isOnline = useOnlineStatus();
 
   return (
     <div className="theme-app flex min-h-screen flex-col bg-[#0B0B10] text-slate-50">
-      {/* Full-width responsive dark workspace (looks great on BOTH mobile & desktop) */}
       <div className="relative mx-auto flex min-h-screen w-full max-w-5xl flex-col bg-[#0B0B10]">
-        {/* Optional dark top header */}
         {!hideHeader && (
           <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0B0B10]/90 px-4 py-3.5 backdrop-blur-xl sm:px-6">
             <div className="flex min-w-0 items-center gap-2.5">
-              <Link
-                to="/"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-slate-300 transition-colors hover:bg-violet-500/20 hover:text-violet-300"
-                title="Back to website"
-                aria-label="Back to website"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Link>
               <div className="min-w-0">
                 <h1 className="truncate font-display text-sm font-extrabold tracking-tight text-white sm:text-base">
                   {title || 'LocalLens'}
@@ -59,26 +52,37 @@ export default function AppShell({
                 )}
               </div>
             </div>
-            {headerRight || (
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-violet-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-violet-300 ring-1 ring-inset ring-violet-400/25">
-                <span className="h-1.5 w-1.5 rounded-full bg-violet-400" />
-                App
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              {!isOnline && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-1 text-[10px] font-bold text-amber-300 ring-1 ring-inset ring-amber-400/30">
+                  <WifiOff className="h-3 w-3" />
+                  Offline
+                </span>
+              )}
+              {headerRight}
+            </div>
           </header>
         )}
 
-        {/* Main Screen Content */}
-        <main className={cn('flex-1', fullBleed ? 'relative pb-20' : 'px-4 pb-24 pt-5 sm:px-6')}>
+        {/* Generous bottom clearance so the fixed bottom bar + Android gesture bar never hide content */}
+        <main
+          className={cn('flex-1', fullBleed ? 'relative' : 'px-4 pt-5 sm:px-6')}
+          style={{
+            paddingBottom: fullBleed
+              ? 'calc(4.75rem + env(safe-area-inset-bottom, 0px))'
+              : 'calc(7.25rem + env(safe-area-inset-bottom, 0px))',
+          }}
+        >
           {children}
         </main>
 
         {/* Clean 3-tab Bottom Navigation */}
         <nav
           aria-label="App navigation"
-          className="fixed bottom-0 left-1/2 z-40 w-full max-w-5xl -translate-x-1/2 border-t border-white/[0.09] bg-[#0E0E15]/95 px-3 pb-2 pt-1.5 backdrop-blur-xl"
+          className="fixed bottom-0 left-1/2 z-40 w-full max-w-5xl -translate-x-1/2 border-t border-white/[0.09] bg-[#0E0E15]/95 px-3 pt-1.5 backdrop-blur-xl"
+          style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}
         >
-          <div className="grid grid-cols-3 gap-1">
+          <div className={cn('grid gap-1', tabs.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
             {tabs.map((tab) => {
               const Icon = tab.icon;
               return (

@@ -6,7 +6,7 @@ import App from './App';
 import './index.css';
 
 // Immediately activate new PWA builds and reload once so phones never stay stuck on stale UI
-if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+if (import.meta.env.MODE !== 'app' && 'serviceWorker' in navigator) {
   let refreshing = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (refreshing) return;

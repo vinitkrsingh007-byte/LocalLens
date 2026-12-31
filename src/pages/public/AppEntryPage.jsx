@@ -186,11 +186,6 @@ export default function AppEntryPage() {
         </p>
       </div>
 
-      <p className="mt-6 text-center text-[11px] text-slate-500">
-        <Link to="/" className="hover:text-slate-300">
-          Visit Website →
-        </Link>
-      </p>
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
   XCircle,
   Search,
   RefreshCw,
+  WifiOff,
 } from 'lucide-react';
 import AppShell from '../../layouts/AppShell';
 import MapPlaceholder from '../../components/MapPlaceholder';
@@ -19,6 +20,8 @@ import { SAMPLE_PRODUCTS } from '../../data/mockData';
 import { shopsService, enquiryService } from '../../services/discoveryService';
 import { storageService, STORAGE_BUCKETS } from '../../services/storageService';
 import { useRealtimeTable } from '../../hooks/useRealtimeTable';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { loadLastResults, saveLastResults } from '../../utils/offlineCache';
 import { useLocalLens } from '../../hooks/useLocalLensState';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
@@ -62,10 +65,11 @@ function StatusPill({ status }) {
 
 export default function NearbyResultsPage() {
   const { user } = useAuth();
+  const isOnline = useOnlineStatus();
   const { selectedProduct } = useLocalLens();
   const { showToast } = useToast();
 
-  const [shops, setShops] = useState([]);
+  const [shops, setShops] = useState(() => loadLastResults());
   const [enquiriesByShop, setEnquiriesByShop] = useState({});
   const [loading, setLoading] = useState(true);
   const [submittingShopId, setSubmittingShopId] = useState(null);
@@ -80,10 +84,18 @@ export default function NearbyResultsPage() {
   const product = selectedProduct || SAMPLE_PRODUCTS[0];
 
   const fetchData = useCallback(async () => {
+    if (!isOnline) {
+      const cached = loadLastResults();
+      setShops(cached);
+      if (cached.length > 0) setSelectedSellerId((p) => p || cached[0].id);
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const activeShops = await shopsService.listActiveShops();
       setShops(activeShops);
+      saveLastResults(activeShops);
       if (activeShops.length > 0) setSelectedSellerId((p) => p || activeShops[0].id);
 
       if (user?.id) {
@@ -97,15 +109,20 @@ export default function NearbyResultsPage() {
         setEnquiriesByShop(byShop);
       }
     } catch (err) {
-      showToast({
-        title: 'Load failed',
-        description: err?.message || 'Could not load nearby shops.',
-        tone: 'error',
-      });
+      const cached = loadLastResults();
+      if (cached.length > 0) {
+        setShops(cached);
+      } else {
+        showToast({
+          title: 'Load failed',
+          description: err?.message || 'Could not load nearby shops.',
+          tone: 'error',
+        });
+      }
     } finally {
       setLoading(false);
     }
-  }, [user?.id, showToast]);
+  }, [user?.id, isOnline, showToast]);
 
   useEffect(() => {
     fetchData();
@@ -181,6 +198,14 @@ export default function NearbyResultsPage() {
   }, [shops, sellerType, searchTerm, userCoords]);
 
   const handleEnquire = async (seller) => {
+    if (!isOnline) {
+      showToast({
+        title: "You're offline",
+        description: 'Connect to the internet to ask shop availability.',
+        tone: 'info',
+      });
+      return;
+    }
     if (!user?.id) {
       showToast({
         title: 'Sign in required',
@@ -335,7 +360,16 @@ export default function NearbyResultsPage() {
                   {filteredSellers.length === 1 ? 'shop' : 'shops'}
                 </p>
                 <p className="text-[11px] text-slate-400">
-                  Matching: <span className="text-violet-300">{product.name}</span>
+                  {!isOnline ? (
+                    <span className="inline-flex items-center gap-1 text-amber-300">
+                      <WifiOff className="h-3 w-3" />
+                      Offline · Saved results
+                    </span>
+                  ) : (
+                    <>
+                      Matching: <span className="text-violet-300">{product.name}</span>
+                    </>
+                  )}
                 </p>
               </div>
               {sheetExpanded ? (
