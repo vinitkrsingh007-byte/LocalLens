@@ -7,6 +7,7 @@ import LandingPage from '../pages/public/LandingPage';
 import LoginPage from '../pages/public/LoginPage';
 import SignupPage from '../pages/public/SignupPage';
 import NotFoundPage from '../pages/public/NotFoundPage';
+import AppEntryPage from '../pages/public/AppEntryPage';
 
 import CustomerDashboard from '../pages/customer/CustomerDashboard';
 import ProductScanPage from '../pages/customer/ProductScanPage';
@@ -35,11 +36,14 @@ export default function AppRoutes() {
     <>
       <ScrollToTop />
       <Routes>
-        {/* Public */}
+        {/* Public Website */}
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/shop/:shopId" element={<SellerProfilePage />} />
+
+        {/* Dedicated Dark/Violet Mobile App Entry (PWA start_url) */}
+        <Route path="/app" element={<AppEntryPage />} />
 
         {/* Customer (requires profiles.role === 'customer') */}
         <Route

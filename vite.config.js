@@ -76,14 +76,14 @@ export default defineConfig(({ mode }) => {
         registerType: 'autoUpdate',
         includeManifestIcons: false,
         manifest: {
-          name: 'LocalLens',
+          name: 'LocalLens App',
           short_name: 'LocalLens',
           description:
             'Snap a product, match with verified local retailers and wholesalers, and confirm real-time stock availability nearby.',
-          theme_color: '#e11d48',
-          background_color: '#ffffff',
+          theme_color: '#0B0B10',
+          background_color: '#0B0B10',
           display: 'standalone',
-          start_url: '/',
+          start_url: '/app',
           scope: '/',
           orientation: 'portrait-primary',
           icons: [

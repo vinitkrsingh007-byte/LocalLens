@@ -315,7 +315,7 @@ export default function LandingPage() {
                   Install on Android
                 </button>
                 <Link
-                  to="/customer/scan"
+                  to="/app"
                   className="inline-flex items-center gap-2 rounded-full border border-[#103A2E]/25 bg-white/70 px-7 py-4 text-sm font-bold text-[#103A2E] transition-colors hover:bg-white"
                 >
                   Open Web App
