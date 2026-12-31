@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import AppShell from '../../layouts/AppShell';
 import { shopsService, enquiryService } from '../../services/discoveryService';
+import { useRealtimeTable } from '../../hooks/useRealtimeTable';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { cn, formatRelativeTime, formatCurrency } from '../../utils/formatters';
@@ -75,6 +76,23 @@ export default function SellerEnquiriesPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  // Live updates: pop new enquiries onto the seller screen instantly
+  useRealtimeTable({
+    table: 'enquiries',
+    filter: shop?.id ? `shop_id=eq.${shop.id}` : undefined,
+    enabled: Boolean(shop?.id),
+    onChange: (payload) => {
+      fetchData();
+      if (payload?.eventType === 'INSERT') {
+        showToast({
+          title: 'New customer enquiry!',
+          description: payload?.new?.product_name || 'Tap YES or NO to reply.',
+          tone: 'info',
+        });
+      }
+    },
+  });
 
   const counts = useMemo(
     () => ({

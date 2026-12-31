@@ -31,6 +31,7 @@ export default function ProductScanPage() {
   const streamRef = useRef(null);
 
   const [previewUrl, setPreviewUrl] = useState(location.state?.previewUrl || '');
+  const [imageFile, setImageFile] = useState(null);
   const [fileName, setFileName] = useState(location.state?.fileName || '');
   const [isSampleSelection, setIsSampleSelection] = useState(false);
   const [scanState, setScanState] = useState('idle'); // 'idle' | 'loading' | 'matched'
@@ -82,9 +83,18 @@ export default function ProductScanPage() {
     canvas.width = video.videoWidth || 640;
     canvas.height = video.videoHeight || 640;
     canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/png');
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
     setPreviewUrl(dataUrl);
-    setFileName(`scan-${Date.now()}.png`);
+    setFileName(`scan-${Date.now()}.jpg`);
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          setImageFile(new File([blob], `scan-${Date.now()}.jpg`, { type: 'image/jpeg' }));
+        }
+      },
+      'image/jpeg',
+      0.88
+    );
     setIsSampleSelection(false);
     setScanError('');
     setScanState('idle');
@@ -104,6 +114,7 @@ export default function ProductScanPage() {
     const url = URL.createObjectURL(file);
     stopCamera();
     setPreviewUrl(url);
+    setImageFile(file);
     setFileName(file.name);
     setIsSampleSelection(false);
     setScanError('');
@@ -114,6 +125,7 @@ export default function ProductScanPage() {
   const handleSamplePick = (product) => {
     stopCamera();
     setPreviewUrl(product.image);
+    setImageFile(null);
     setFileName(`${product.name} (sample)`);
     setIsSampleSelection(true);
     setScanError('');
@@ -173,6 +185,7 @@ export default function ProductScanPage() {
       ...matchedProduct,
       name: editedName.trim() || matchedProduct.name,
       category: editedCategory.trim() || matchedProduct.category,
+      imageFile: isSampleSelection ? null : imageFile,
     };
     setSelectedProduct(confirmed);
     navigate('/customer/results', { state: { fromScan: true } });
@@ -181,6 +194,7 @@ export default function ProductScanPage() {
   const handleReset = () => {
     stopCamera();
     setPreviewUrl('');
+    setImageFile(null);
     setFileName('');
     setIsSampleSelection(false);
     setScanError('');

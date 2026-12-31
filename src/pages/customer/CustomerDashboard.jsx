@@ -17,6 +17,7 @@ import AppShell from '../../layouts/AppShell';
 import { SAMPLE_PRODUCTS } from '../../data/mockData';
 import { shopsService, enquiryService } from '../../services/discoveryService';
 import { catalogService } from '../../services/catalogService';
+import { useRealtimeTable } from '../../hooks/useRealtimeTable';
 import { useLocalLens } from '../../hooks/useLocalLensState';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
@@ -80,6 +81,16 @@ export default function CustomerDashboard() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Live updates for customer enquiry responses
+  useRealtimeTable({
+    table: 'enquiries',
+    filter: user?.id ? `customer_id=eq.${user.id}` : undefined,
+    enabled: Boolean(user?.id),
+    onChange: () => {
+      loadData();
+    },
+  });
 
   const handleLocate = () => {
     if (!navigator.geolocation) return;

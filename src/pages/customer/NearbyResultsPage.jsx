@@ -17,6 +17,8 @@ import AppShell from '../../layouts/AppShell';
 import MapPlaceholder from '../../components/MapPlaceholder';
 import { SAMPLE_PRODUCTS } from '../../data/mockData';
 import { shopsService, enquiryService } from '../../services/discoveryService';
+import { storageService, STORAGE_BUCKETS } from '../../services/storageService';
+import { useRealtimeTable } from '../../hooks/useRealtimeTable';
 import { useLocalLens } from '../../hooks/useLocalLensState';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
@@ -109,6 +111,32 @@ export default function NearbyResultsPage() {
     fetchData();
   }, [fetchData]);
 
+  // Live updates: flip Awaiting -> Confirmed / Unavailable automatically
+  useRealtimeTable({
+    table: 'enquiries',
+    filter: user?.id ? `customer_id=eq.${user.id}` : undefined,
+    enabled: Boolean(user?.id),
+    onChange: (payload) => {
+      fetchData();
+      if (payload?.eventType === 'UPDATE') {
+        const nextStatus = payload?.new?.status;
+        if (nextStatus === 'confirmed') {
+          showToast({
+            title: 'Shop replied YES!',
+            description: 'A nearby seller confirmed availability.',
+            tone: 'success',
+          });
+        } else if (nextStatus === 'unavailable') {
+          showToast({
+            title: 'Shop replied NO',
+            description: 'That item is currently unavailable at that shop.',
+            tone: 'info',
+          });
+        }
+      }
+    },
+  });
+
   const handleLocateMe = () => {
     if (!navigator.geolocation) return;
     setLocating(true);
@@ -163,12 +191,32 @@ export default function NearbyResultsPage() {
     }
     try {
       setSubmittingShopId(seller.id);
+
+      // Upload real scanned/picked photo to Supabase Storage if available
+      let uploadedImageUrl = '';
+      if (product.imageFile) {
+        try {
+          const uploaded = await storageService.uploadImage({
+            bucket: STORAGE_BUCKETS.PRODUCT_IMAGES,
+            userId: user.id,
+            file: product.imageFile,
+          });
+          uploadedImageUrl = uploaded.publicUrl || '';
+        } catch {
+          // Graceful fallback if Phase 6 Storage bucket is not applied yet
+          uploadedImageUrl = '';
+        }
+      } else if (product.image && /^https?:\/\//i.test(product.image)) {
+        uploadedImageUrl = product.image;
+      }
+
       const created = await enquiryService.createEnquiry({
         customerId: user.id,
         shopId: seller.id,
         productName: product.name,
         description: product.description || '',
         category: product.category || '',
+        imageUrl: uploadedImageUrl,
         quantity: 1,
         locationText: seller.city || '',
       });
