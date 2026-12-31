@@ -35,12 +35,12 @@ export default function AppShell({
   const tabs = TABS_BY_ROLE[role] || TABS_BY_ROLE.customer;
 
   return (
-    <div className="theme-app flex min-h-screen justify-center bg-[#060609] text-slate-50">
-      {/* 390px mobile-first app canvas (sleek framed column on wide screens) */}
-      <div className="relative flex min-h-screen w-full max-w-[430px] flex-col bg-[#0B0B10] shadow-[0_0_80px_rgba(0,0,0,0.7)] sm:border-x sm:border-white/[0.07]">
+    <div className="theme-app flex min-h-screen flex-col bg-[#0B0B10] text-slate-50">
+      {/* Full-width responsive dark workspace (looks great on BOTH mobile & desktop) */}
+      <div className="relative mx-auto flex min-h-screen w-full max-w-5xl flex-col bg-[#0B0B10]">
         {/* Optional dark top header */}
         {!hideHeader && (
-          <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0B0B10]/90 px-4 py-3 backdrop-blur-xl">
+          <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0B0B10]/90 px-4 py-3.5 backdrop-blur-xl sm:px-6">
             <div className="flex min-w-0 items-center gap-2.5">
               <Link
                 to="/"
@@ -51,7 +51,7 @@ export default function AppShell({
                 <ArrowLeft className="h-4 w-4" />
               </Link>
               <div className="min-w-0">
-                <h1 className="truncate font-display text-sm font-extrabold tracking-tight text-white">
+                <h1 className="truncate font-display text-sm font-extrabold tracking-tight text-white sm:text-base">
                   {title || 'LocalLens'}
                 </h1>
                 {subtitle && (
@@ -69,14 +69,14 @@ export default function AppShell({
         )}
 
         {/* Main Screen Content */}
-        <main className={cn('flex-1', fullBleed ? 'relative pb-20' : 'px-4 pb-24 pt-4')}>
+        <main className={cn('flex-1', fullBleed ? 'relative pb-20' : 'px-4 pb-24 pt-5 sm:px-6')}>
           {children}
         </main>
 
-        {/* Exact 3-tab Bottom Navigation: Scan, Searches, Profile */}
+        {/* Clean 3-tab Bottom Navigation */}
         <nav
           aria-label="App navigation"
-          className="fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 border-t border-white/[0.09] bg-[#0E0E15]/95 px-3 pb-2 pt-1.5 backdrop-blur-xl"
+          className="fixed bottom-0 left-1/2 z-40 w-full max-w-5xl -translate-x-1/2 border-t border-white/[0.09] bg-[#0E0E15]/95 px-3 pb-2 pt-1.5 backdrop-blur-xl"
         >
           <div className="grid grid-cols-3 gap-1">
             {tabs.map((tab) => {
