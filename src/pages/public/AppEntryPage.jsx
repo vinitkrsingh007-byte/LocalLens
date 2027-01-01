@@ -7,7 +7,7 @@ import { validateEmail, validatePassword } from '../../utils/validators';
 function getAppHomeForRole(role) {
   if (role === 'admin') return '/admin/dashboard';
   if (role === 'seller') return '/seller/enquiries';
-  if (role === 'customer') return '/customer/scan';
+  if (role === 'customer') return '/customer/home';
   return null;
 }
 

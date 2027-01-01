@@ -22,6 +22,9 @@ import SellerProfilePage from '../pages/public/SellerProfilePage';
 import AppSignupPage from '../pages/app/AppSignupPage';
 import AppShopDetailPage from '../pages/app/AppShopDetailPage';
 import AppProfilePage from '../pages/app/AppProfilePage';
+import AppHomePage from '../pages/app/AppHomePage';
+import AppCategoriesPage from '../pages/app/AppCategoriesPage';
+import AppEnquiriesPage from '../pages/app/AppEnquiriesPage';
 
 import AdminDashboard from '../pages/admin/AdminDashboard';
 
@@ -62,12 +65,36 @@ export default function AppRoutes() {
           path="/customer/dashboard"
           element={
             IS_NATIVE ? (
-              <Navigate to="/customer/scan" replace />
+              <Navigate to="/customer/home" replace />
             ) : (
               <ProtectedRoute allowedRoles={['customer']}>
                 <CustomerDashboard />
               </ProtectedRoute>
             )
+          }
+        />
+        <Route
+          path="/customer/home"
+          element={
+            <ProtectedRoute allowedRoles={['customer']}>
+              <AppHomePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/customer/categories"
+          element={
+            <ProtectedRoute allowedRoles={['customer']}>
+              <AppCategoriesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/customer/enquiries"
+          element={
+            <ProtectedRoute allowedRoles={['customer']}>
+              <AppEnquiriesPage />
+            </ProtectedRoute>
           }
         />
         <Route

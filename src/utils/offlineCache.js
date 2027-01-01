@@ -7,6 +7,9 @@ const KEYS = {
   PROFILE: 'locallens_offline_profile_v1',
   LAST_RESULTS: 'locallens_offline_results_v1',
   SEARCH_HISTORY: 'locallens_offline_searches_v1',
+  LOCATION: 'locallens_offline_location_v1',
+  PRODUCTS: 'locallens_offline_products_v1',
+  ENQUIRIES: 'locallens_offline_enquiries_v1',
 };
 
 function readJson(key, fallback = null) {
@@ -66,4 +69,45 @@ export function saveSearchHistory(entries) {
 export function loadSearchHistory(fallback = []) {
   const saved = readJson(KEYS.SEARCH_HISTORY, null);
   return Array.isArray(saved) ? saved : fallback;
+}
+
+export function saveOfflineLocation(location) {
+  if (!location) return;
+  writeJson(KEYS.LOCATION, {
+    label: location.label || '',
+    coords: location.coords || null,
+    savedAt: Date.now(),
+  });
+}
+
+export function loadOfflineLocation() {
+  const entry = readJson(KEYS.LOCATION, null);
+  if (!entry) return { label: '', coords: null };
+  return {
+    label: typeof entry.label === 'string' ? entry.label : '',
+    coords:
+      entry.coords && typeof entry.coords.lat === 'number' && typeof entry.coords.lng === 'number'
+        ? entry.coords
+        : null,
+  };
+}
+
+export function saveOfflineProducts(products) {
+  if (!Array.isArray(products)) return;
+  writeJson(KEYS.PRODUCTS, { products: products.slice(0, 60), savedAt: Date.now() });
+}
+
+export function loadOfflineProducts() {
+  const entry = readJson(KEYS.PRODUCTS, null);
+  return Array.isArray(entry?.products) ? entry.products : [];
+}
+
+export function saveOfflineEnquiries(enquiries) {
+  if (!Array.isArray(enquiries)) return;
+  writeJson(KEYS.ENQUIRIES, { enquiries: enquiries.slice(0, 40), savedAt: Date.now() });
+}
+
+export function loadOfflineEnquiries() {
+  const entry = readJson(KEYS.ENQUIRIES, null);
+  return Array.isArray(entry?.enquiries) ? entry.enquiries : [];
 }

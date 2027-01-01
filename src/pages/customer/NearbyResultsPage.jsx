@@ -265,7 +265,7 @@ export default function NearbyResultsPage() {
   return (
     <AppShell role="customer" hideHeader fullBleed>
       {/* Full-height Dark Map behind Bottom Sheet */}
-      <div className="relative h-[calc(100vh-76px)] w-full overflow-hidden">
+      <div className="relative h-[calc(100dvh-84px-env(safe-area-inset-bottom,0px))] w-full overflow-hidden">
         <MapPlaceholder
           variant="fullbleed"
           theme="dark"
@@ -381,7 +381,7 @@ export default function NearbyResultsPage() {
           </button>
 
           {/* Shop Listing Cards inside Bottom Sheet */}
-          <div className="flex-1 space-y-2.5 overflow-y-auto px-4 pb-5">
+          <div className="flex-1 space-y-2.5 overflow-y-auto px-4 pb-8">
             {loading ? (
               <div className="py-8 text-center text-xs text-slate-400">Loading shops...</div>
             ) : filteredSellers.length === 0 ? (

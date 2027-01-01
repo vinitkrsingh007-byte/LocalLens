@@ -1,6 +1,9 @@
 import { Link, useNavigate } from 'react-router-dom';
 import {
   LogOut,
+  Home,
+  LayoutGrid,
+  ClipboardList,
   ScanLine,
   Search,
   Store,
@@ -62,6 +65,9 @@ export default function AppProfilePage() {
             { label: 'Explore Map', to: '/customer/results', icon: Search },
           ]
         : [
+            { label: 'Home Feed', to: '/customer/home', icon: Home },
+            { label: 'Categories & Catalog', to: '/customer/categories', icon: LayoutGrid },
+            { label: 'My Enquiries & Replies', to: '/customer/enquiries', icon: ClipboardList },
             { label: 'Scan a Product', to: '/customer/scan', icon: ScanLine },
             { label: 'Nearby Sellers & Map', to: '/customer/results', icon: Search },
           ];

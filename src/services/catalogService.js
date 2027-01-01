@@ -80,6 +80,31 @@ export const catalogService = {
     return (data || []).map(mapProductRow);
   },
 
+  /**
+   * Public catalog feed across active shops for the app Home & Categories tabs.
+   * Gracefully returns [] if the Phase 6 `products` table isn't migrated yet.
+   */
+  async listPublicCatalog({ category = null, limit = 40 } = {}) {
+    const client = requireSupabase();
+    let query = client
+      .from('products')
+      .select(
+        'id, shop_id, name, brand, category, description, sku, tags, price, currency, stock_status, stock_quantity, image_url, attributes, is_active, created_at, updated_at, shops!inner(shop_name, seller_type, city, verified, status)'
+      )
+      .eq('is_active', true)
+      .eq('shops.status', 'active')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (category && category !== 'All') {
+      query = query.ilike('category', category);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data || []).map(mapProductRow);
+  },
+
   async createProduct({
     shopId,
     name,
