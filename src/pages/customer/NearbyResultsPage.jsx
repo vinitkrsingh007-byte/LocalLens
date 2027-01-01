@@ -21,14 +21,21 @@ import {
 } from 'lucide-react';
 import AppShell from '../../layouts/AppShell';
 import MapPlaceholder from '../../components/MapPlaceholder';
+import AppLocationSheet from '../../components/app/AppLocationSheet';
 import { POP_YES, PRESS_TAP, SHAKE_NO, SPRING_SOFT, WAIT_PULSE, triggerHaptic } from '../../lib/motion';
+import { checkLocationPermission, requestAndGetLocation } from '../../lib/location';
 import { SAMPLE_PRODUCTS } from '../../data/mockData';
 import { shopsService, enquiryService } from '../../services/discoveryService';
 import { storageService, STORAGE_BUCKETS } from '../../services/storageService';
 import { useRealtimeTable } from '../../hooks/useRealtimeTable';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useSavedShops } from '../../hooks/useSavedShops';
-import { loadLastResults, saveLastResults } from '../../utils/offlineCache';
+import {
+  loadLastResults,
+  saveLastResults,
+  loadOfflineLocation,
+  saveOfflineLocation,
+} from '../../utils/offlineCache';
 import { useLocalLens } from '../../hooks/useLocalLensState';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
@@ -98,14 +105,51 @@ export default function NearbyResultsPage() {
   const [savedOnly, setSavedOnly] = useState(() => searchParams.get('saved') === '1');
   const [openOnly, setOpenOnly] = useState(false);
   const [maxDistanceKm, setMaxDistanceKm] = useState(null);
+  const savedLoc = loadOfflineLocation();
   const [selectedSellerId, setSelectedSellerId] = useState(null);
-  const [userCoords, setUserCoords] = useState(null);
+  const [userCoords, setUserCoords] = useState(() => savedLoc.coords || null);
+  const [locationLabel, setLocationLabel] = useState(() => savedLoc.label || '');
+  const [locationSheetOpen, setLocationSheetOpen] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [permError, setPermError] = useState('');
+  const [mapUnlocked, setMapUnlocked] = useState(() => Boolean(savedLoc.coords));
+  const [checkingPerm, setCheckingPerm] = useState(() => !savedLoc.coords);
   const [sheetExpanded, setSheetExpanded] = useState(true);
 
   useEffect(() => {
     setSavedOnly(searchParams.get('saved') === '1');
   }, [searchParams]);
+
+  // Ask/check real Android location permission before opening live map
+  useEffect(() => {
+    let active = true;
+    async function initPermission() {
+      if (userCoords) {
+        setMapUnlocked(true);
+        setCheckingPerm(false);
+        return;
+      }
+      const state = await checkLocationPermission();
+      if (!active) return;
+      if (state === 'granted') {
+        try {
+          const coords = await requestAndGetLocation();
+          if (!active) return;
+          setUserCoords(coords);
+          saveOfflineLocation({ label: 'Current location', coords });
+          setLocationLabel('Current location');
+        } catch {
+          // Even if GPS fix timed out, open map since permission is granted
+        }
+        setMapUnlocked(true);
+      }
+      setCheckingPerm(false);
+    }
+    initPermission();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const product = selectedProduct || SAMPLE_PRODUCTS[0];
 
@@ -177,17 +221,22 @@ export default function NearbyResultsPage() {
     },
   });
 
-  const handleLocateMe = () => {
-    if (!navigator.geolocation) return;
+  const handleLocateMe = async () => {
+    setPermError('');
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setLocating(false);
-      },
-      () => setLocating(false),
-      { enableHighAccuracy: false, timeout: 8000 }
-    );
+    try {
+      const coords = await requestAndGetLocation();
+      setUserCoords(coords);
+      setLocationLabel('Current location');
+      saveOfflineLocation({ label: 'Current location', coords });
+      setMapUnlocked(true);
+      triggerHaptic('success');
+    } catch (err) {
+      setPermError(err?.message || 'Location access is off. You can enter a city or PIN instead.');
+      triggerHaptic('warning');
+    } finally {
+      setLocating(false);
+    }
   };
 
   const filteredSellers = useMemo(() => {
@@ -401,21 +450,71 @@ export default function NearbyResultsPage() {
         </div>
       }
     >
-      {/* Map + Rounded White Bottom Sheet */}
+      {/* Map + Rounded White Bottom Sheet (opens after location permission prompt) */}
       <div className="relative h-[calc(100dvh-12.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-[360px] w-full overflow-hidden bg-ivory">
-        <MapPlaceholder
-          variant="fullbleed"
-          theme="light"
-          sellers={filteredSellers}
-          selectedId={selectedSellerId}
-          userCoords={userCoords}
-          onSelectSeller={(s) => {
-            setSelectedSellerId(s.id);
-            setSheetExpanded(true);
-          }}
-          radiusKm={5}
-        />
+        {!mapUnlocked ? (
+          <div className="flex h-full flex-col items-center justify-center bg-ivory px-6 text-center">
+            <div className="grid size-16 place-items-center rounded-2xl bg-brand-600 text-limeaccent-300 shadow-sm">
+              <LocateFixed size={30} />
+            </div>
+            <h2 className="mt-4 font-display text-xl font-extrabold text-charcoal">
+              Allow location to open the map
+            </h2>
+            <p className="mt-1.5 max-w-[280px] text-sm text-muted">
+              We use your location to show nearby verified shops and accurate distances on the map.
+            </p>
+            {permError && (
+              <p className="mt-3 max-w-[290px] rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+                {permError}
+              </p>
+            )}
+            <div className="mt-5 flex w-full max-w-[280px] flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={handleLocateMe}
+                disabled={locating || checkingPerm}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white active:bg-brand-700 disabled:opacity-60"
+              >
+                {locating || checkingPerm ? (
+                  <Loader2 size={18} className="animate-spin" />
+                ) : (
+                  <LocateFixed size={18} className="text-limeaccent-300" />
+                )}
+                {locating ? 'Requesting location...' : 'Allow location & open map'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLocationSheetOpen(true)}
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-600 bg-white px-4 text-sm font-semibold text-brand-600 active:bg-brand-50"
+              >
+                <MapPin size={16} />
+                {locationLabel ? `Area: ${locationLabel}` : 'Enter city or PIN code'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMapUnlocked(true)}
+                className="mt-1 min-h-[44px] text-xs font-semibold text-muted underline-offset-2 hover:underline"
+              >
+                Skip and browse all shops
+              </button>
+            </div>
+          </div>
+        ) : (
+          <MapPlaceholder
+            variant="fullbleed"
+            theme="light"
+            sellers={filteredSellers}
+            selectedId={selectedSellerId}
+            userCoords={userCoords}
+            onSelectSeller={(s) => {
+              setSelectedSellerId(s.id);
+              setSheetExpanded(true);
+            }}
+            radiusKm={5}
+          />
+        )}
 
+        {mapUnlocked && (
         <motion.section
           layout
           drag="y"
@@ -600,7 +699,21 @@ export default function NearbyResultsPage() {
             )}
           </div>
         </motion.section>
+        )}
       </div>
+
+      <AppLocationSheet
+        open={locationSheetOpen}
+        value={locationLabel}
+        coords={userCoords}
+        onClose={() => setLocationSheetOpen(false)}
+        onSelect={(loc) => {
+          setLocationLabel(loc.label || '');
+          setUserCoords(loc.coords || null);
+          if (loc.label) setSearchTerm(loc.label === 'Current location' ? '' : loc.label);
+          setMapUnlocked(true);
+        }}
+      />
     </AppShell>
   );
 }

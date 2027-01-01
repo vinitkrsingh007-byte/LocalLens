@@ -130,17 +130,32 @@ export default function MapPlaceholder({
       L.control.zoom({ position: 'bottomright' }).addTo(map);
     }
 
-    const tileUrl = isDark
+    const primaryTileUrl = isDark
       ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-      : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+      : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+    const fallbackTileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
     const attribution = isDark
       ? '&copy; OpenStreetMap &copy; CARTO'
-      : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+      : '&copy; OpenStreetMap &copy; CARTO';
 
-    L.tileLayer(tileUrl, {
+    let usedFallback = false;
+    let errorCount = 0;
+    const primaryLayer = L.tileLayer(primaryTileUrl, {
       maxZoom: 19,
+      subdomains: 'abcd',
       attribution,
     }).addTo(map);
+
+    primaryLayer.on('tileerror', () => {
+      errorCount += 1;
+      if (!usedFallback && !isDark && errorCount >= 3) {
+        usedFallback = true;
+        L.tileLayer(fallbackTileUrl, {
+          maxZoom: 19,
+          attribution: '&copy; Esri',
+        }).addTo(map);
+      }
+    });
 
     markersLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
@@ -232,12 +247,12 @@ export default function MapPlaceholder({
       map.setView(bounds[0], 14, { animate: true });
     } else if (bounds.length > 1) {
       map.fitBounds(bounds, {
-        paddingTopLeft: variant === 'fullbleed' ? [430, 60] : [38, 38],
-        paddingBottomRight: [38, 38],
+        paddingTopLeft: variant === 'fullbleed' ? [36, 48] : [38, 38],
+        paddingBottomRight: variant === 'fullbleed' ? [36, 220] : [38, 38],
         maxZoom: 15,
       });
     } else {
-      map.setView(variant === 'fullbleed' ? [22.5, 72] : DEFAULT_CENTER, DEFAULT_ZOOM);
+      map.setView(variant === 'fullbleed' ? [22.5, 78.9] : DEFAULT_CENTER, DEFAULT_ZOOM);
     }
   }, [sellers, selectedId, userCoords, radiusKm, variant]);
 

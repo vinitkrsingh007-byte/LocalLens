@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { MapPin, LocateFixed, Loader2, X } from 'lucide-react';
 import { saveOfflineLocation } from '../../utils/offlineCache';
+import { requestAndGetLocation } from '../../lib/location';
 
 /**
  * Light-theme bottom sheet modal for choosing discovery area (GPS or city/PIN).
@@ -26,27 +27,17 @@ export default function AppLocationSheet({ open, value = '', coords = null, onCl
     onClose?.();
   };
 
-  const handleUseGps = () => {
-    if (!navigator.geolocation) {
-      setGeoError('GPS is not supported on this device. Enter your area below.');
-      return;
-    }
+  const handleUseGps = async () => {
     setGeoError('');
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false);
-        commit('Current location', {
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-        });
-      },
-      () => {
-        setLocating(false);
-        setGeoError('Location permission denied. Type your city, area, or PIN code below.');
-      },
-      { enableHighAccuracy: false, timeout: 8000 }
-    );
+    try {
+      const coords = await requestAndGetLocation();
+      commit('Current location', coords);
+    } catch (err) {
+      setGeoError(err?.message || 'Could not detect GPS. Enter your city or PIN code below.');
+    } finally {
+      setLocating(false);
+    }
   };
 
   const handleSubmit = (e) => {
