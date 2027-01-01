@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Camera, Eye, EyeOff, Loader2, ArrowRight, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, Loader2, ArrowRight, AlertCircle } from 'lucide-react';
+import AppLogo, { AppLogoMark } from '../../components/app/AppLogo';
 import { useAuth } from '../../hooks/useAuth';
 import { validateEmail, validatePassword } from '../../utils/validators';
 
@@ -79,10 +80,12 @@ export default function AppEntryPage() {
   if (loading || (isAuthenticated && profileLoading)) {
     return (
       <div className="theme-app flex min-h-dvh flex-col items-center justify-center bg-brand-600 px-6 text-center text-white">
-        <div className="grid size-20 place-items-center rounded-3xl bg-limeaccent-300 text-brand-600 shadow-lg">
-          <Camera size={40} strokeWidth={2} />
+        <div className="grid size-24 place-items-center rounded-3xl bg-white shadow-lg">
+          <AppLogoMark size={64} variant="light" />
         </div>
-        <h1 className="mt-5 font-display text-2xl font-extrabold tracking-tight">LocalLens</h1>
+        <h1 className="mt-5 font-display text-2xl font-extrabold tracking-tight">
+          Local<span className="text-limeaccent-300">Lens</span>
+        </h1>
         <p className="mt-1 text-sm text-white/80">Opening your local shops...</p>
       </div>
     );
@@ -93,10 +96,12 @@ export default function AppEntryPage() {
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-white">
         {/* Forest-green Brand Header */}
         <div className="bg-brand-600 px-6 pb-10 pt-[calc(2rem+env(safe-area-inset-top))] text-center text-white">
-          <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-limeaccent-300 text-brand-600 shadow-md">
-            <Camera size={32} strokeWidth={2} />
+          <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-white shadow-md">
+            <AppLogoMark size={44} variant="light" />
           </div>
-          <h1 className="mt-4 font-display text-2xl font-extrabold tracking-tight">LocalLens</h1>
+          <div className="mt-3 flex justify-center">
+            <AppLogo variant="green" showMark={false} wordmarkClassName="text-2xl" />
+          </div>
           <p className="mt-1 text-sm text-white/80">
             Snap products · Find nearby shops · YES / NO replies
           </p>

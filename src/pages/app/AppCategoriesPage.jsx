@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import AppShell from '../../layouts/AppShell';
 import { ProductGridSkeleton } from '../../components/app/AppSkeletons';
+import { EMPTY_ILLUSTRATIONS } from '../../lib/appMedia';
 import { catalogService } from '../../services/catalogService';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useLocalLens } from '../../hooks/useLocalLensState';
@@ -276,7 +277,12 @@ export default function AppCategoriesPage() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="rounded-2xl bg-ivory p-6 text-center">
-            <Package size={40} className="mx-auto text-muted" />
+            <img
+              src={EMPTY_ILLUSTRATIONS.shops}
+              alt="No products listed yet"
+              loading="lazy"
+              className="mx-auto size-28 rounded-2xl object-contain"
+            />
             <h2 className="mt-2 font-display text-base font-bold text-charcoal">
               No products listed here yet
             </h2>

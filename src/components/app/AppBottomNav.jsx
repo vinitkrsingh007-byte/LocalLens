@@ -1,4 +1,5 @@
 import { useNavigate, useLocation } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   House,
   LayoutGrid,
@@ -9,6 +10,7 @@ import {
   Package,
   ShieldCheck,
 } from 'lucide-react';
+import { PRESS_TAP, SPRING_SOFT, triggerHaptic } from '../../lib/motion';
 
 const NAV_BY_ROLE = {
   customer: [
@@ -30,8 +32,7 @@ const NAV_BY_ROLE = {
 };
 
 /**
- * Single shared light-theme bottom navigation bar matching the HomePage reference.
- * Tap targets are >= 44px with safe-area bottom inset clearance.
+ * Single shared light-theme bottom nav with sliding tab highlight & haptic feedback.
  */
 export default function AppBottomNav({ role = 'customer' }) {
   const navigate = useNavigate();
@@ -49,15 +50,26 @@ export default function AppBottomNav({ role = 'customer' }) {
         const isActive = pathname === to || (to === '/customer/home' && pathname === '/app');
         const isScan = label === 'Scan';
         return (
-          <button
+          <motion.button
             key={to}
             type="button"
-            onClick={() => navigate(to)}
+            whileTap={PRESS_TAP}
+            onClick={() => {
+              if (!isActive) triggerHaptic('light');
+              navigate(to);
+            }}
             aria-current={isActive ? 'page' : undefined}
-            className={`flex h-16 min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors active:opacity-75 ${
+            className={`relative flex h-16 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[11px] font-medium leading-tight transition-colors ${
               isActive ? 'text-brand-600' : 'text-muted'
             }`}
           >
+            {isActive && !isScan && (
+              <motion.span
+                layoutId="app-bottom-tab-pill"
+                transition={SPRING_SOFT}
+                className="absolute top-0 h-[3px] w-8 rounded-b-full bg-brand-600"
+              />
+            )}
             <span
               className={
                 isScan
@@ -67,8 +79,8 @@ export default function AppBottomNav({ role = 'customer' }) {
             >
               <Icon size={isScan ? 20 : 22} strokeWidth={isActive || isScan ? 2.2 : 1.8} />
             </span>
-            <span className="truncate">{label}</span>
-          </button>
+            <span className="max-w-full truncate">{label}</span>
+          </motion.button>
         );
       })}
     </nav>

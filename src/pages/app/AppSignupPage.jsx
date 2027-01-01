@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Camera,
   User,
   Store,
   Eye,
@@ -11,6 +10,7 @@ import {
   ArrowRight,
   WifiOff,
 } from 'lucide-react';
+import { AppLogoMark } from '../../components/app/AppLogo';
 import { useAuth } from '../../hooks/useAuth';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useToast } from '../../hooks/useToast';
@@ -121,8 +121,8 @@ export default function AppSignupPage() {
     <div className="theme-app min-h-dvh w-full overflow-x-clip bg-ivory text-charcoal">
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-white">
         <div className="bg-brand-600 px-6 pb-8 pt-[calc(1.75rem+env(safe-area-inset-top))] text-center text-white">
-          <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-limeaccent-300 text-brand-600 shadow-sm">
-            <Camera size={28} strokeWidth={2} />
+          <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-white shadow-sm">
+            <AppLogoMark size={38} variant="light" />
           </div>
           <h1 className="mt-3 font-display text-2xl font-extrabold tracking-tight">
             Create account

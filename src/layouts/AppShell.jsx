@@ -1,11 +1,13 @@
+import { useLocation } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { WifiOff } from 'lucide-react';
 import AppBottomNav from '../components/app/AppBottomNav';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { TRANSITION_FAST } from '../lib/motion';
 
 /**
  * Light-theme mobile AppShell (Forest green #123D32, Lime #B7E36B, White surfaces).
- * Renders the header (unless `hideHeader` or `customHeader` is provided) and
- * the single shared bottom navigation bar (unless `hideNav` is true).
+ * Applies a subtle transform/opacity slide transition on route changes.
  */
 export default function AppShell({
   role = 'customer',
@@ -19,6 +21,7 @@ export default function AppShell({
   children,
 }) {
   const isOnline = useOnlineStatus();
+  const { pathname } = useLocation();
 
   return (
     <div className="theme-app min-h-dvh w-full overflow-x-clip bg-ivory text-charcoal">
@@ -52,9 +55,15 @@ export default function AppShell({
             </header>
           ))}
 
-        <main className={fullBleed ? 'relative flex-1' : 'flex-1'}>
+        <motion.main
+          key={pathname}
+          initial={{ opacity: 0.4, y: fullBleed ? 0 : 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={TRANSITION_FAST}
+          className={fullBleed ? 'relative flex-1' : 'flex-1'}
+        >
           {children}
-        </main>
+        </motion.main>
 
         {!hideNav && <AppBottomNav role={role} />}
       </div>

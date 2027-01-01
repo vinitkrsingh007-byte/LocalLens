@@ -13,14 +13,20 @@ import {
   WifiOff,
   MessageSquarePlus,
   AlertCircle,
+  Heart,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import AppShell from '../../layouts/AppShell';
 import MapPlaceholder from '../../components/MapPlaceholder';
+import SwipePhotoGallery from '../../components/app/SwipePhotoGallery';
+import SendActionButton from '../../components/app/SendActionButton';
+import { TRANSITION_BASE, triggerHaptic } from '../../lib/motion';
 import { supabase, isSupabaseConfigured } from '../../services/supabaseClient';
 import { enquiryService } from '../../services/discoveryService';
 import { catalogService } from '../../services/catalogService';
 import { useAuth } from '../../hooks/useAuth';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { useSavedShops } from '../../hooks/useSavedShops';
 import { useLocalLens } from '../../hooks/useLocalLensState';
 import { useToast } from '../../hooks/useToast';
 import { cn, formatCurrency } from '../../utils/formatters';
@@ -30,6 +36,7 @@ export default function AppShopDetailPage() {
   const navigate = useNavigate();
   const { user, role } = useAuth();
   const isOnline = useOnlineStatus();
+  const { isSaved, toggleSaved } = useSavedShops();
   const { selectedProduct } = useLocalLens();
   const { showToast } = useToast();
   const formRef = useRef(null);
@@ -43,7 +50,8 @@ export default function AppShopDetailPage() {
   const [productName, setProductName] = useState(selectedProduct?.name || '');
   const [quantity, setQuantity] = useState(1);
   const [message, setMessage] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [sendState, setSendState] = useState('idle'); // 'idle' | 'loading' | 'success'
+  const submitting = sendState === 'loading';
 
   useEffect(() => {
     let active = true;
@@ -130,7 +138,7 @@ export default function AppShopDetailPage() {
       return;
     }
     try {
-      setSubmitting(true);
+      setSendState('loading');
       await enquiryService.createEnquiry({
         customerId: user.id,
         shopId: shop.id,
@@ -140,6 +148,8 @@ export default function AppShopDetailPage() {
         customerMessage: message.trim(),
         locationText: shop.city || '',
       });
+      setSendState('success');
+      triggerHaptic('success');
       setProductName('');
       setMessage('');
       setQuantity(1);
@@ -148,10 +158,11 @@ export default function AppShopDetailPage() {
         description: 'Track reply live in Enquiries.',
         tone: 'success',
       });
+      window.setTimeout(() => setSendState('idle'), 2000);
     } catch (err) {
+      setSendState('idle');
+      triggerHaptic('warning');
       showToast({ title: 'Failed', description: err?.message || 'Try again.', tone: 'error' });
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -167,17 +178,39 @@ export default function AppShopDetailPage() {
       subtitle={shop?.category || 'Local storefront'}
       hideNav
       headerRight={
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          aria-label="Go back"
-          className="grid size-11 place-items-center rounded-full bg-white/10 active:bg-white/20"
-        >
-          <ArrowLeft size={20} />
-        </button>
+        <div className="flex items-center gap-1.5">
+          {shop && (
+            <button
+              type="button"
+              onClick={() => {
+                const added = toggleSaved(shop.id);
+                showToast({
+                  title: added ? 'Saved shop' : 'Removed from saved',
+                  description: shop.name,
+                  tone: 'info',
+                });
+              }}
+              aria-label={isSaved(shop.id) ? 'Remove saved shop' : 'Save shop'}
+              className="grid size-11 place-items-center rounded-full bg-white/10 active:bg-white/20"
+            >
+              <Heart
+                size={20}
+                className={isSaved(shop.id) ? 'fill-limeaccent-300 text-limeaccent-300' : 'text-white'}
+              />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label="Go back"
+            className="grid size-11 place-items-center rounded-full bg-white/10 active:bg-white/20"
+          >
+            <ArrowLeft size={20} />
+          </button>
+        </div>
       }
     >
-      <div className="px-4 py-4 pb-24">
+      <div className="px-4 py-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
         {!isOnline && (
           <div className="mb-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-900">
             <WifiOff size={16} className="shrink-0 text-amber-700" />
@@ -218,22 +251,37 @@ export default function AppShopDetailPage() {
             </Link>
           </div>
         ) : (
-          <div className="space-y-4">
-            {/* Identity Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={TRANSITION_BASE}
+            className="space-y-4"
+          >
+            {/* Identity Card + Swipeable Seller-Uploaded Photo Gallery */}
             <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-              <div className="relative h-20 bg-brand-600">
+              <div className="relative">
+                <SwipePhotoGallery
+                  images={[
+                    ...(Array.isArray(shop.images) ? shop.images : []),
+                    ...products.map((p) => p.imageUrl).filter(Boolean),
+                  ]}
+                  alt={shop.name}
+                  placeholderLabel="No photos uploaded by this shop yet"
+                  placeholderIcon="shop"
+                  aspectClass="h-44"
+                />
                 <div className="absolute right-3 top-3 flex items-center gap-1.5">
                   {shop.verified && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-limeaccent-300 px-2.5 py-0.5 text-[11px] font-bold text-brand-600">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-limeaccent-300 px-2.5 py-0.5 text-[11px] font-bold text-brand-600 shadow-sm">
                       <CheckCircle2 size={12} />
                       Verified
                     </span>
                   )}
                   <span
                     className={cn(
-                      'rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize',
+                      'rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize shadow-sm',
                       shop.status === 'active'
-                        ? 'bg-white/20 text-white'
+                        ? 'bg-brand-600 text-white'
                         : 'bg-amber-200 text-amber-900'
                     )}
                   >
@@ -243,8 +291,8 @@ export default function AppShopDetailPage() {
               </div>
 
               <div className="px-4 pb-4">
-                <div className="-mt-8 flex items-end gap-3">
-                  <div className="grid size-16 shrink-0 place-items-center rounded-2xl border-4 border-white bg-brand-50 text-brand-600 shadow-sm">
+                <div className="-mt-7 flex items-end gap-3">
+                  <div className="relative z-10 grid size-16 shrink-0 place-items-center rounded-2xl border-4 border-white bg-brand-50 text-brand-600 shadow-sm">
                     <Store size={28} />
                   </div>
                   <div className="min-w-0 pb-1">
@@ -400,16 +448,16 @@ export default function AppShopDetailPage() {
                   className="col-span-2 h-12 rounded-xl border border-gray-200 bg-ivory px-3 text-base text-charcoal outline-none focus:border-brand-600 focus:bg-white"
                 />
               </div>
-              <button
+              <SendActionButton
                 type="submit"
+                state={sendState}
                 disabled={submitting || shop.status !== 'active' || !isOnline}
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 text-sm font-semibold text-white active:bg-brand-700 disabled:opacity-50"
-              >
-                <Send size={16} />
-                {!isOnline ? "You're offline" : submitting ? 'Sending...' : 'Send stock request'}
-              </button>
+                idleLabel={!isOnline ? "You're offline" : 'Send stock request'}
+                loadingLabel="Sending..."
+                successLabel="Request sent"
+              />
             </form>
-          </div>
+          </motion.div>
         )}
       </div>
 

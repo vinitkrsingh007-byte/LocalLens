@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   CheckCircle2,
   Clock,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import AppShell from '../../layouts/AppShell';
 import { EnquiryListSkeleton } from '../../components/app/AppSkeletons';
+import { EMPTY_ILLUSTRATIONS } from '../../lib/appMedia';
 import { enquiryService } from '../../services/discoveryService';
 import { useRealtimeTable } from '../../hooks/useRealtimeTable';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
@@ -22,6 +24,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { loadOfflineEnquiries, saveOfflineEnquiries } from '../../utils/offlineCache';
 import { cn, formatCurrency } from '../../utils/formatters';
+import { POP_YES, SHAKE_NO, WAIT_PULSE } from '../../lib/motion';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -308,7 +311,12 @@ export default function AppEnquiriesPage() {
             </div>
           ) : filtered.length === 0 ? (
             <div className="rounded-2xl bg-ivory p-6 text-center">
-              <ClipboardList size={36} className="mx-auto text-muted" />
+              <img
+                src={EMPTY_ILLUSTRATIONS.enquiries}
+                alt="No enquiries yet"
+                loading="lazy"
+                className="mx-auto size-28 rounded-2xl object-contain"
+              />
               <h2 className="mt-2 font-display text-base font-bold text-charcoal">
                 No enquiries here yet
               </h2>
@@ -346,20 +354,29 @@ export default function AppEnquiriesPage() {
                     </div>
                     <div className="shrink-0 text-right">
                       {enq.status === 'confirmed' ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                        <motion.span
+                          animate={POP_YES}
+                          className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200"
+                        >
                           <CheckCircle2 size={12} />
                           YES
-                        </span>
+                        </motion.span>
                       ) : enq.status === 'unavailable' ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">
+                        <motion.span
+                          animate={SHAKE_NO}
+                          className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-200"
+                        >
                           <XCircle size={12} />
                           NO
-                        </span>
+                        </motion.span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+                        <motion.span
+                          animate={WAIT_PULSE}
+                          className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200"
+                        >
                           <Clock size={12} />
                           Pending
-                        </span>
+                        </motion.span>
                       )}
                       {enq.quotedPrice != null && (
                         <p className="mt-1 font-display text-sm font-extrabold text-brand-600">

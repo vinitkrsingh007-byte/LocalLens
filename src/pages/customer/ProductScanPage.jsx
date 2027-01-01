@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   Camera,
   ImagePlus,
@@ -20,6 +21,7 @@ import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useToast } from '../../hooks/useToast';
 import { validateImageFile } from '../../utils/validators';
 import { cn } from '../../utils/formatters';
+import { PRESS_TAP, triggerHaptic } from '../../lib/motion';
 
 export default function ProductScanPage() {
   const location = useLocation();
@@ -235,7 +237,7 @@ export default function ProductScanPage() {
         )}
 
         {/* Camera-first Viewfinder */}
-        <div className="relative h-[40vh] min-h-[260px] w-full overflow-hidden rounded-3xl border border-gray-200 bg-brand-900">
+        <div className="relative h-[40vh] min-h-[260px] w-full overflow-hidden rounded-3xl border border-gray-200 bg-ivory">
           {cameraActive ? (
             <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover" />
           ) : previewUrl ? (
@@ -271,7 +273,7 @@ export default function ProductScanPage() {
 
           {/* AI Scanning Laser Animation */}
           {scanState === 'loading' && (
-            <div className="pointer-events-none absolute inset-0 bg-brand-900/25">
+            <div className="pointer-events-none absolute inset-0 bg-brand-600/20">
               <div className="animate-ll-scan-laser absolute inset-x-8 h-1 rounded-full bg-limeaccent-300 shadow-[0_0_18px_4px_rgba(183,227,107,0.85)]" />
               <div className="absolute inset-x-0 bottom-5 flex justify-center">
                 <span className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-4 py-1.5 text-xs font-semibold text-white shadow-md">
@@ -367,24 +369,32 @@ export default function ProductScanPage() {
             </button>
 
             {cameraActive ? (
-              <button
+              <motion.button
                 type="button"
-                onClick={captureFrame}
-                className="flex size-[72px] items-center justify-center rounded-full bg-brand-600 text-limeaccent-300 shadow-lg ring-4 ring-limeaccent-200 active:scale-95"
+                whileTap={PRESS_TAP}
+                onClick={() => {
+                  triggerHaptic('medium');
+                  captureFrame();
+                }}
+                className="flex size-[72px] items-center justify-center rounded-full bg-brand-600 text-limeaccent-300 shadow-lg ring-4 ring-limeaccent-200"
                 aria-label="Capture photo"
               >
                 <Aperture size={34} />
-              </button>
+              </motion.button>
             ) : (
-              <button
+              <motion.button
                 type="button"
+                whileTap={PRESS_TAP}
                 disabled={scanState === 'loading'}
-                onClick={handleIdentify}
-                className="flex size-[72px] items-center justify-center rounded-full bg-brand-600 text-limeaccent-300 shadow-lg ring-4 ring-limeaccent-200 active:scale-95 disabled:opacity-60"
+                onClick={() => {
+                  triggerHaptic('light');
+                  handleIdentify();
+                }}
+                className="flex size-[72px] items-center justify-center rounded-full bg-brand-600 text-limeaccent-300 shadow-lg ring-4 ring-limeaccent-200 disabled:opacity-60"
                 aria-label={previewUrl ? 'Identify product' : 'Start camera'}
               >
                 {previewUrl ? <Sparkles size={32} /> : <Camera size={32} />}
-              </button>
+              </motion.button>
             )}
 
             <button

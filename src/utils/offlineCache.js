@@ -10,6 +10,7 @@ const KEYS = {
   LOCATION: 'locallens_offline_location_v1',
   PRODUCTS: 'locallens_offline_products_v1',
   ENQUIRIES: 'locallens_offline_enquiries_v1',
+  SAVED_SHOPS: 'locallens_saved_shops_v1',
 };
 
 function readJson(key, fallback = null) {
@@ -110,4 +111,14 @@ export function saveOfflineEnquiries(enquiries) {
 export function loadOfflineEnquiries() {
   const entry = readJson(KEYS.ENQUIRIES, null);
   return Array.isArray(entry?.enquiries) ? entry.enquiries : [];
+}
+
+export function loadSavedShopIds() {
+  const ids = readJson(KEYS.SAVED_SHOPS, []);
+  return Array.isArray(ids) ? ids : [];
+}
+
+export function saveSavedShopIds(ids) {
+  if (!Array.isArray(ids)) return;
+  writeJson(KEYS.SAVED_SHOPS, Array.from(new Set(ids)).slice(0, 100));
 }

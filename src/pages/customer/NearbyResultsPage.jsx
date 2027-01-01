@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   LocateFixed,
   Loader2,
@@ -16,14 +17,17 @@ import {
   AlertCircle,
   Store,
   X,
+  Heart,
 } from 'lucide-react';
 import AppShell from '../../layouts/AppShell';
 import MapPlaceholder from '../../components/MapPlaceholder';
+import { POP_YES, PRESS_TAP, SHAKE_NO, SPRING_SOFT, WAIT_PULSE, triggerHaptic } from '../../lib/motion';
 import { SAMPLE_PRODUCTS } from '../../data/mockData';
 import { shopsService, enquiryService } from '../../services/discoveryService';
 import { storageService, STORAGE_BUCKETS } from '../../services/storageService';
 import { useRealtimeTable } from '../../hooks/useRealtimeTable';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { useSavedShops } from '../../hooks/useSavedShops';
 import { loadLastResults, saveLastResults } from '../../utils/offlineCache';
 import { useLocalLens } from '../../hooks/useLocalLensState';
 import { useAuth } from '../../hooks/useAuth';
@@ -44,32 +48,43 @@ function haversineKm(lat1, lng1, lat2, lng2) {
 function StatusPill({ status }) {
   if (status === 'confirmed') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+      <motion.span
+        animate={POP_YES}
+        className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200"
+      >
         <CheckCircle2 size={12} />
         YES
-      </span>
+      </motion.span>
     );
   }
   if (status === 'unavailable') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">
+      <motion.span
+        animate={SHAKE_NO}
+        className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200"
+      >
         <XCircle size={12} />
         NO
-      </span>
+      </motion.span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+    <motion.span
+      animate={WAIT_PULSE}
+      className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200"
+    >
       <Clock size={12} />
       Awaiting
-    </span>
+    </motion.span>
   );
 }
 
 export default function NearbyResultsPage() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const isOnline = useOnlineStatus();
   const { selectedProduct } = useLocalLens();
+  const { isSaved, toggleSaved } = useSavedShops();
   const { showToast } = useToast();
 
   const [shops, setShops] = useState(() => loadLastResults());
@@ -80,10 +95,17 @@ export default function NearbyResultsPage() {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [sellerType, setSellerType] = useState('all');
+  const [savedOnly, setSavedOnly] = useState(() => searchParams.get('saved') === '1');
+  const [openOnly, setOpenOnly] = useState(false);
+  const [maxDistanceKm, setMaxDistanceKm] = useState(null);
   const [selectedSellerId, setSelectedSellerId] = useState(null);
   const [userCoords, setUserCoords] = useState(null);
   const [locating, setLocating] = useState(false);
   const [sheetExpanded, setSheetExpanded] = useState(true);
+
+  useEffect(() => {
+    setSavedOnly(searchParams.get('saved') === '1');
+  }, [searchParams]);
 
   const product = selectedProduct || SAMPLE_PRODUCTS[0];
 
@@ -185,6 +207,11 @@ export default function NearbyResultsPage() {
         return s;
       })
       .filter((s) => (sellerType === 'all' ? true : s.type === sellerType))
+      .filter((s) => (savedOnly ? isSaved(s.id) : true))
+      .filter((s) => (openOnly ? s.status === 'active' : true))
+      .filter((s) =>
+        maxDistanceKm != null && s.distanceKm != null ? s.distanceKm <= maxDistanceKm : true
+      )
       .filter((s) => {
         const q = searchTerm.trim().toLowerCase();
         if (!q) return true;
@@ -196,7 +223,7 @@ export default function NearbyResultsPage() {
         if (b.distanceKm != null) return 1;
         return 0;
       });
-  }, [shops, sellerType, searchTerm, userCoords]);
+  }, [shops, sellerType, savedOnly, openOnly, maxDistanceKm, isSaved, searchTerm, userCoords]);
 
   const handleEnquire = async (seller) => {
     if (!isOnline) {
@@ -299,7 +326,7 @@ export default function NearbyResultsPage() {
           </div>
 
           <div className="mt-2.5 flex items-center justify-between gap-2">
-            <div className="flex gap-2 overflow-x-auto no-scrollbar">
+            <div className="no-scrollbar flex gap-2 overflow-x-auto">
               {[
                 { id: 'all', label: 'All shops' },
                 { id: 'retailer', label: 'Retailers' },
@@ -319,6 +346,46 @@ export default function NearbyResultsPage() {
                   {tab.label}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => setSavedOnly((p) => !p)}
+                className={cn(
+                  'inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3.5 text-xs font-semibold transition-colors',
+                  savedOnly ? 'bg-limeaccent-300 text-brand-600' : 'bg-white/15 text-white'
+                )}
+              >
+                <Heart size={12} className={savedOnly ? 'fill-brand-600' : ''} />
+                Saved
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpenOnly((p) => !p)}
+                className={cn(
+                  'h-9 shrink-0 rounded-full px-3.5 text-xs font-semibold transition-colors',
+                  openOnly ? 'bg-limeaccent-300 text-brand-600' : 'bg-white/15 text-white'
+                )}
+              >
+                Open now
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (maxDistanceKm != null) {
+                    setMaxDistanceKm(null);
+                  } else {
+                    setMaxDistanceKm(5);
+                    if (!userCoords) handleLocateMe();
+                  }
+                }}
+                className={cn(
+                  'h-9 shrink-0 rounded-full px-3.5 text-xs font-semibold transition-colors',
+                  maxDistanceKm != null
+                    ? 'bg-limeaccent-300 text-brand-600'
+                    : 'bg-white/15 text-white'
+                )}
+              >
+                Within 5 km
+              </button>
             </div>
             {isOnline && (
               <button
@@ -335,7 +402,7 @@ export default function NearbyResultsPage() {
       }
     >
       {/* Map + Rounded White Bottom Sheet */}
-      <div className="relative h-[calc(100dvh-12.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-[420px] w-full overflow-hidden bg-ivory">
+      <div className="relative h-[calc(100dvh-12.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-[360px] w-full overflow-hidden bg-ivory">
         <MapPlaceholder
           variant="fullbleed"
           theme="light"
@@ -349,9 +416,23 @@ export default function NearbyResultsPage() {
           radiusKm={5}
         />
 
-        <section
+        <motion.section
+          layout
+          drag="y"
+          dragConstraints={{ top: 0, bottom: 0 }}
+          dragElastic={{ top: 0.08, bottom: 0.2 }}
+          onDragEnd={(_, info) => {
+            if (info.offset.y > 60 || info.velocity.y > 300) {
+              setSheetExpanded(false);
+              triggerHaptic('light');
+            } else if (info.offset.y < -60 || info.velocity.y < -300) {
+              setSheetExpanded(true);
+              triggerHaptic('light');
+            }
+          }}
+          transition={SPRING_SOFT}
           className={cn(
-            'absolute inset-x-0 bottom-0 z-[450] flex flex-col rounded-t-3xl border-t border-gray-200 bg-white shadow-[0_-10px_30px_rgba(18,61,50,0.12)] transition-all duration-300',
+            'absolute inset-x-0 bottom-0 z-[450] flex flex-col rounded-t-3xl border-t border-gray-200 bg-white shadow-[0_-10px_30px_rgba(18,61,50,0.12)]',
             sheetExpanded ? 'h-[62%]' : 'h-[82px]'
           )}
         >
@@ -449,7 +530,23 @@ export default function NearbyResultsPage() {
                         </p>
                       </div>
 
-                      <div className="shrink-0 text-right">
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <button
+                          type="button"
+                          aria-label={isSaved(seller.id) ? 'Remove saved shop' : 'Save shop'}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleSaved(seller.id);
+                          }}
+                          className="grid size-9 place-items-center rounded-full active:bg-ivory"
+                        >
+                          <Heart
+                            size={18}
+                            className={
+                              isSaved(seller.id) ? 'fill-rose-500 text-rose-500' : 'text-muted'
+                            }
+                          />
+                        </button>
                         {seller.distanceKm != null && (
                           <span className="inline-block rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-600">
                             {formatDistance(seller.distanceKm)}
@@ -502,7 +599,7 @@ export default function NearbyResultsPage() {
               })
             )}
           </div>
-        </section>
+        </motion.section>
       </div>
     </AppShell>
   );

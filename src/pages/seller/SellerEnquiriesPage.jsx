@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
+import { motion } from 'motion/react';
 import {
   Check,
   X,
@@ -20,24 +21,31 @@ import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { cn, formatRelativeTime, formatCurrency } from '../../utils/formatters';
+import { POP_YES, PRESS_TAP, SHAKE_NO, triggerHaptic } from '../../lib/motion';
 
 function SellerStatusPill({ status }) {
   if (status === 'confirmed') {
     return (
-      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+      <motion.span
+        animate={POP_YES}
+        className="inline-block rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200"
+      >
         Confirmed
-      </span>
+      </motion.span>
     );
   }
   if (status === 'unavailable') {
     return (
-      <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">
+      <motion.span
+        animate={SHAKE_NO}
+        className="inline-block rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200"
+      >
         Unavailable
-      </span>
+      </motion.span>
     );
   }
   return (
-    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+    <span className="inline-block rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
       Pending
     </span>
   );
@@ -317,11 +325,15 @@ export default function SellerEnquiriesPage() {
                           className="h-12 w-full rounded-xl border border-gray-200 bg-ivory px-3.5 text-base text-charcoal outline-none placeholder:text-muted focus:border-brand-600 focus:bg-white"
                         />
                         <div className="grid grid-cols-2 gap-3">
-                          <button
+                          <motion.button
                             type="button"
+                            whileTap={PRESS_TAP}
                             disabled={isBusy}
-                            onClick={() => handleRespond(enq, true)}
-                            className="flex h-14 items-center justify-center gap-2 rounded-xl bg-brand-600 text-base font-extrabold text-limeaccent-300 shadow-sm active:scale-[0.98] active:bg-brand-700 disabled:opacity-60"
+                            onClick={() => {
+                              triggerHaptic('success');
+                              handleRespond(enq, true);
+                            }}
+                            className="flex h-14 items-center justify-center gap-2 rounded-xl bg-brand-600 text-base font-extrabold text-limeaccent-300 shadow-sm active:bg-brand-700 disabled:opacity-60"
                           >
                             {isBusy ? (
                               <Loader2 size={20} className="animate-spin" />
@@ -329,12 +341,16 @@ export default function SellerEnquiriesPage() {
                               <Check size={22} strokeWidth={3} />
                             )}
                             YES
-                          </button>
-                          <button
+                          </motion.button>
+                          <motion.button
                             type="button"
+                            whileTap={PRESS_TAP}
                             disabled={isBusy}
-                            onClick={() => handleRespond(enq, false)}
-                            className="flex h-14 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-600 text-base font-extrabold text-white shadow-sm active:scale-[0.98] active:bg-rose-700 disabled:opacity-60"
+                            onClick={() => {
+                              triggerHaptic('warning');
+                              handleRespond(enq, false);
+                            }}
+                            className="flex h-14 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-600 text-base font-extrabold text-white shadow-sm active:bg-rose-700 disabled:opacity-60"
                           >
                             {isBusy ? (
                               <Loader2 size={20} className="animate-spin" />
@@ -342,7 +358,7 @@ export default function SellerEnquiriesPage() {
                               <X size={22} strokeWidth={3} />
                             )}
                             NO
-                          </button>
+                          </motion.button>
                         </div>
                       </div>
                     )}
