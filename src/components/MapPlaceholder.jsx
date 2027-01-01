@@ -131,18 +131,15 @@ export default function MapPlaceholder({
     }
 
     const primaryTileUrl = isDark
-      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-      : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-    const fallbackTileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
-    const attribution = isDark
-      ? '&copy; OpenStreetMap &copy; CARTO'
-      : '&copy; OpenStreetMap &copy; CARTO';
+      ? 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
+      : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+    const fallbackTileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const attribution = '&copy; Esri &copy; OpenStreetMap';
 
     let usedFallback = false;
     let errorCount = 0;
     const primaryLayer = L.tileLayer(primaryTileUrl, {
-      maxZoom: 19,
-      subdomains: 'abcd',
+      maxZoom: 18,
       attribution,
     }).addTo(map);
 
@@ -152,7 +149,7 @@ export default function MapPlaceholder({
         usedFallback = true;
         L.tileLayer(fallbackTileUrl, {
           maxZoom: 19,
-          attribution: '&copy; Esri',
+          attribution: '&copy; OpenStreetMap',
         }).addTo(map);
       }
     });

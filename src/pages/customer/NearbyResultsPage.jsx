@@ -349,7 +349,7 @@ export default function NearbyResultsPage() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={`Search nearby for ${product.name}...`}
+              placeholder="Search nearby shops..."
               aria-label="Search nearby shops"
               className="h-12 min-w-0 flex-1 bg-transparent text-base text-charcoal outline-none placeholder:text-muted"
             />
