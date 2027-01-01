@@ -12,9 +12,8 @@ function getAppHomeForRole(role) {
 }
 
 /**
- * Dedicated PWA App Entry Route (`/app`).
- * Completely separate from the Cream & Deep Green Website (`/`).
- * Installed Android PWA launches straight here with a dark/violet splash.
+ * Light-theme mobile App Entry / Sign-in (`/app`).
+ * Forest green #123D32, lime #B7E36B, white surfaces, charcoal #252B29.
  */
 export default function AppEntryPage() {
   const navigate = useNavigate();
@@ -26,7 +25,6 @@ export default function AppEntryPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Redirect signed-in users straight to their Dark/Violet App home screen
   useEffect(() => {
     if (loading || profileLoading) return;
     if (isAuthenticated && isActive && role) {
@@ -80,112 +78,116 @@ export default function AppEntryPage() {
 
   if (loading || (isAuthenticated && profileLoading)) {
     return (
-      <div className="theme-app flex min-h-screen flex-col items-center justify-center bg-[#0B0B10] px-6 text-center text-white">
-        <div className="animate-ll-violet-pulse flex h-20 w-20 items-center justify-center rounded-3xl bg-violet-500 shadow-[0_0_40px_rgba(139,92,246,0.5)]">
-          <Camera className="h-10 w-10 text-white" />
+      <div className="theme-app flex min-h-dvh flex-col items-center justify-center bg-brand-600 px-6 text-center text-white">
+        <div className="grid size-20 place-items-center rounded-3xl bg-limeaccent-300 text-brand-600 shadow-lg">
+          <Camera size={40} strokeWidth={2} />
         </div>
-        <h1 className="mt-6 font-display text-2xl font-extrabold tracking-tight">LocalLens</h1>
-        <p className="mt-1.5 text-xs text-slate-400">Launching camera-first app...</p>
+        <h1 className="mt-5 font-display text-2xl font-extrabold tracking-tight">LocalLens</h1>
+        <p className="mt-1 text-sm text-white/80">Opening your local shops...</p>
       </div>
     );
   }
 
   return (
-    <div className="theme-app flex min-h-screen flex-col justify-between bg-[#0B0B10] px-5 py-10 text-white">
-      <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center">
-        {/* App Brand Mark */}
-        <div className="text-center">
-          <div className="animate-ll-violet-pulse mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-violet-500 shadow-[0_0_32px_rgba(139,92,246,0.55)]">
-            <Camera className="h-8 w-8 text-white" />
+    <div className="theme-app min-h-dvh w-full overflow-x-clip bg-ivory text-charcoal">
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-white">
+        {/* Forest-green Brand Header */}
+        <div className="bg-brand-600 px-6 pb-10 pt-[calc(2rem+env(safe-area-inset-top))] text-center text-white">
+          <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-limeaccent-300 text-brand-600 shadow-md">
+            <Camera size={32} strokeWidth={2} />
           </div>
-          <h1 className="mt-5 font-display text-3xl font-extrabold tracking-tight">
-            LocalLens <span className="text-violet-400">App</span>
-          </h1>
-          <p className="mt-1.5 text-xs text-slate-400">
-            Scan products · Find local shops · YES / NO replies
+          <h1 className="mt-4 font-display text-2xl font-extrabold tracking-tight">LocalLens</h1>
+          <p className="mt-1 text-sm text-white/80">
+            Snap products · Find nearby shops · YES / NO replies
           </p>
         </div>
 
-        {/* Native Dark App Sign-In Card */}
-        <form
-          onSubmit={handleSubmit}
-          className="mt-8 space-y-4 rounded-3xl border border-white/10 bg-[#15151E] p-6 shadow-2xl"
-          noValidate
-        >
-          <div>
-            <label htmlFor="app-email" className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Email
-            </label>
-            <input
-              id="app-email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="w-full rounded-2xl border border-white/10 bg-[#0B0B10] px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-500/25"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="app-password" className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Password
-            </label>
-            <div className="relative">
-              <input
-                id="app-password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
-                className="w-full rounded-2xl border border-white/10 bg-[#0B0B10] px-4 py-3 pr-11 text-sm text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-500/25"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((p) => !p)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          {errorMsg && (
-            <div className="flex items-start gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-3 py-2.5 text-xs text-rose-200">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-500 py-3.5 text-sm font-extrabold text-white shadow-[0_6px_24px_rgba(139,92,246,0.45)] transition-colors hover:bg-violet-400 disabled:opacity-60"
+        {/* White Sign-in Card */}
+        <div className="flex flex-1 flex-col px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+          <form
+            onSubmit={handleSubmit}
+            className="-mt-6 space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-card"
+            noValidate
           >
-            {submitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Signing in...
-              </>
-            ) : (
-              <>
-                Open App
-                <ArrowRight className="h-4 w-4" />
-              </>
+            <div>
+              <h2 className="font-display text-lg font-bold text-charcoal">Sign in</h2>
+              <p className="text-xs text-muted">Enter your email and password to continue</p>
+            </div>
+
+            <div>
+              <label htmlFor="app-email" className="mb-1.5 block text-xs font-semibold text-charcoal">
+                Email
+              </label>
+              <input
+                id="app-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="h-12 w-full rounded-xl border border-gray-200 bg-ivory px-3.5 text-base text-charcoal outline-none placeholder:text-muted focus:border-brand-600 focus:bg-white"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="app-password" className="mb-1.5 block text-xs font-semibold text-charcoal">
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  id="app-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password"
+                  className="h-12 w-full rounded-xl border border-gray-200 bg-ivory px-3.5 pr-12 text-base text-charcoal outline-none placeholder:text-muted focus:border-brand-600 focus:bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((p) => !p)}
+                  className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-muted active:bg-gray-100"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            {errorMsg && (
+              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-800">
+                <AlertCircle size={16} className="mt-0.5 shrink-0 text-rose-600" />
+                <span>{errorMsg}</span>
+              </div>
             )}
-          </button>
-        </form>
 
-        <p className="mt-6 text-center text-xs text-slate-400">
-          New to LocalLens?{' '}
-          <Link to="/signup" className="font-bold text-violet-300 hover:underline">
-            Create account
-          </Link>
-        </p>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 text-sm font-semibold text-white active:bg-brand-700 disabled:opacity-60"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 size={18} className="animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                <>
+                  Continue
+                  <ArrowRight size={18} />
+                </>
+              )}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-muted">
+            New to LocalLens?{' '}
+            <Link to="/signup" className="font-semibold text-brand-600 underline-offset-2 hover:underline">
+              Create account
+            </Link>
+          </p>
+        </div>
       </div>
-
     </div>
   );
 }

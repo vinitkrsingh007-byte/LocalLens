@@ -72,39 +72,39 @@
   border: 1px solid rgba(18, 61, 50, 0.12);
 }
 
-/* Dark App theme overrides (strictly scoped to .theme-app) */
+/* Light App theme overrides (strictly scoped to .theme-app) */
 .theme-app {
-  background-color: #0b0b10;
-  color: #f8fafc;
+  background-color: #ffffff;
+  color: #252b29;
 }
 
 .theme-app .leaflet-popup-content-wrapper {
-  background: #15151e !important;
-  color: #f8fafc !important;
-  border: 1px solid rgba(167, 139, 250, 0.25) !important;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55) !important;
+  background: #ffffff !important;
+  color: #252b29 !important;
+  border: 1px solid rgba(18, 61, 50, 0.14) !important;
+  box-shadow: 0 14px 32px rgba(18, 61, 50, 0.16) !important;
 }
 
 .theme-app .leaflet-popup-tip {
-  background: #15151e !important;
+  background: #ffffff !important;
 }
 
 .theme-app .leaflet-control-zoom a {
-  background-color: #15151e !important;
-  color: #f8fafc !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
+  background-color: #ffffff !important;
+  color: #123d32 !important;
+  border-color: rgba(18, 61, 50, 0.14) !important;
 }
 
 .theme-app .leaflet-control-attribution {
-  background: rgba(11, 11, 16, 0.72) !important;
-  color: #94a3b8 !important;
+  background: rgba(255, 255, 255, 0.85) !important;
+  color: #737b76 !important;
 }
 
 .theme-app .leaflet-control-attribution a {
-  color: #a78bfa !important;
+  color: #123d32 !important;
 }
 
-/* Blinkit / Flipkart-style shimmer loader & hidden horizontal scrollbar (app) */
+/* Blinkit / Instamart-style light shimmer loader & hidden horizontal scrollbar */
 @keyframes ll-shimmer {
   0% {
     background-position: -200% 0;
@@ -117,9 +117,9 @@
 .app-shimmer {
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.04) 25%,
-    rgba(139, 92, 246, 0.14) 50%,
-    rgba(255, 255, 255, 0.04) 75%
+    #f1f3f1 25%,
+    #e5ebe7 50%,
+    #f1f3f1 75%
   );
   background-size: 200% 100%;
   animation: ll-shimmer 1.5s ease-in-out infinite;

@@ -11,6 +11,7 @@ import {
   Camera,
   Trash2,
   ClipboardList,
+  AlertCircle,
 } from 'lucide-react';
 import AppShell from '../../layouts/AppShell';
 import { EnquiryListSkeleton } from '../../components/app/AppSkeletons';
@@ -24,9 +25,9 @@ import { cn, formatCurrency } from '../../utils/formatters';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
-  { id: 'pending', label: 'Awaiting' },
+  { id: 'pending', label: 'Pending' },
   { id: 'confirmed', label: 'YES' },
-  { id: 'unavailable', label: 'Unavailable' },
+  { id: 'unavailable', label: 'NO' },
 ];
 
 function StatusTimeline({ status }) {
@@ -34,7 +35,7 @@ function StatusTimeline({ status }) {
     { key: 'sent', label: 'Sent', done: true },
     {
       key: 'awaiting',
-      label: 'Shop Review',
+      label: 'Reviewing',
       done: status === 'confirmed' || status === 'unavailable',
       active: status === 'pending',
     },
@@ -42,7 +43,7 @@ function StatusTimeline({ status }) {
       key: 'result',
       label:
         status === 'confirmed'
-          ? 'In Stock (YES)'
+          ? 'In stock (YES)'
           : status === 'unavailable'
             ? 'Out (NO)'
             : 'Reply',
@@ -57,37 +58,37 @@ function StatusTimeline({ status }) {
   ];
 
   return (
-    <div className="mt-3 flex items-center gap-1.5 rounded-2xl bg-[#0B0B10]/70 px-3 py-2.5">
+    <div className="mt-3 flex items-center gap-1.5 rounded-xl bg-ivory px-3 py-2.5">
       {steps.map((step, i) => (
-        <div key={step.key} className="flex flex-1 items-center gap-1.5">
+        <div key={step.key} className="flex min-w-0 flex-1 items-center gap-1.5">
           <span
             className={cn(
-              'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold',
+              'grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold',
               step.tone === 'emerald' && step.done
-                ? 'bg-emerald-500 text-[#0B0B10]'
+                ? 'bg-emerald-600 text-white'
                 : step.tone === 'rose' && step.done
-                  ? 'bg-rose-500 text-white'
+                  ? 'bg-rose-600 text-white'
                   : step.done
-                    ? 'bg-violet-500 text-white'
+                    ? 'bg-brand-600 text-limeaccent-300'
                     : step.active
-                      ? 'bg-amber-500/30 text-amber-300 ring-2 ring-amber-400/50'
-                      : 'bg-white/10 text-slate-500'
+                      ? 'bg-amber-200 text-amber-900 ring-2 ring-amber-400/50'
+                      : 'bg-gray-200 text-muted'
             )}
           >
             {step.done ? (step.tone === 'rose' ? '✕' : '✓') : i + 1}
           </span>
           <span
             className={cn(
-              'truncate text-[10px] font-bold',
+              'truncate text-[11px] font-semibold',
               step.tone === 'emerald' && step.done
-                ? 'text-emerald-300'
+                ? 'text-emerald-700'
                 : step.tone === 'rose' && step.done
-                  ? 'text-rose-300'
+                  ? 'text-rose-700'
                   : step.active
-                    ? 'text-amber-300'
+                    ? 'text-amber-800'
                     : step.done
-                      ? 'text-slate-200'
-                      : 'text-slate-500'
+                      ? 'text-charcoal'
+                      : 'text-muted'
             )}
           >
             {step.label}
@@ -96,7 +97,7 @@ function StatusTimeline({ status }) {
             <span
               className={cn(
                 'h-0.5 flex-1 rounded-full',
-                step.done ? 'bg-violet-500/60' : 'bg-white/10'
+                step.done ? 'bg-brand-600/40' : 'bg-gray-200'
               )}
             />
           )}
@@ -114,12 +115,14 @@ export default function AppEnquiriesPage() {
   const [enquiries, setEnquiries] = useState(() => loadOfflineEnquiries());
   const [contactsById, setContactsById] = useState({});
   const [filter, setFilter] = useState('all');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => loadOfflineEnquiries().length === 0);
   const [refreshing, setRefreshing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   const [cancellingId, setCancellingId] = useState(null);
 
   const loadEnquiries = useCallback(
     async ({ silent = false } = {}) => {
+      setErrorMsg('');
       if (!user?.id) {
         setLoading(false);
         return;
@@ -131,24 +134,25 @@ export default function AppEnquiriesPage() {
         return;
       }
       try {
-        if (!silent) setLoading(true);
+        if (!silent) setLoading((prev) => prev || enquiries.length === 0);
         else setRefreshing(true);
 
         const rows = await enquiryService.listCustomerEnquiries(user.id);
         setEnquiries(rows);
         saveOfflineEnquiries(rows);
       } catch (err) {
-        showToast({
-          title: 'Load failed',
-          description: err?.message || 'Showing saved enquiries.',
-          tone: 'info',
-        });
+        const cached = loadOfflineEnquiries();
+        if (cached.length > 0) {
+          setEnquiries(cached);
+        } else {
+          setErrorMsg(err?.message || 'Could not load your enquiries.');
+        }
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [user?.id, isOnline, showToast]
+    [user?.id, isOnline]
   );
 
   useEffect(() => {
@@ -226,8 +230,8 @@ export default function AppEnquiriesPage() {
   return (
     <AppShell
       role="customer"
-      title="My Enquiries"
-      subtitle={isOnline ? 'Live seller YES / NO tracker' : 'Offline · Saved enquiries'}
+      title="Enquiries"
+      subtitle={isOnline ? 'Live YES / NO replies from shops' : 'Offline · Saved enquiries'}
       headerRight={
         isOnline && (
           <button
@@ -235,178 +239,193 @@ export default function AppEnquiriesPage() {
             onClick={() => loadEnquiries({ silent: true })}
             disabled={refreshing}
             aria-label="Refresh enquiries"
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-[#15151E] text-slate-300"
+            className="grid size-11 place-items-center rounded-full bg-white/10 active:bg-white/20"
           >
-            <RefreshCw className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
+            <RefreshCw size={18} className={cn(refreshing && 'animate-spin')} />
           </button>
         )
       }
     >
-      {!isOnline && (
-        <div className="mb-3.5 flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-          <WifiOff className="h-4 w-4 shrink-0 text-amber-400" />
-          You’re offline — showing saved enquiries. New replies sync when back online.
-        </div>
-      )}
-
-      {/* Quick KPI Strip (Flipkart/Blinkit tracker feel) */}
-      <div className="grid grid-cols-3 gap-2.5">
-        <div className="rounded-2xl border border-amber-500/20 bg-[#14141D] p-3 text-center">
-          <p className="font-display text-lg font-extrabold text-amber-300">{counts.pending}</p>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Awaiting</p>
-        </div>
-        <div className="rounded-2xl border border-emerald-500/20 bg-[#14141D] p-3 text-center">
-          <p className="font-display text-lg font-extrabold text-emerald-300">{counts.confirmed}</p>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">YES</p>
-        </div>
-        <div className="rounded-2xl border border-rose-500/20 bg-[#14141D] p-3 text-center">
-          <p className="font-display text-lg font-extrabold text-rose-300">{counts.unavailable}</p>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Out</p>
-        </div>
-      </div>
-
-      {/* Filter Pills */}
-      <div className="no-scrollbar mt-4 flex gap-1.5 overflow-x-auto pb-1">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setFilter(f.id)}
-            className={cn(
-              'shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-bold transition-colors',
-              filter === f.id
-                ? 'bg-violet-500 text-white'
-                : 'border border-white/10 bg-[#14141D] text-slate-300'
-            )}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Enquiry Tracker Cards */}
-      <div className="mt-4 space-y-3">
-        {loading && enquiries.length === 0 ? (
-          <EnquiryListSkeleton count={3} />
-        ) : filtered.length === 0 ? (
-          <div className="rounded-3xl border border-white/[0.08] bg-[#14141D] p-8 text-center">
-            <ClipboardList className="mx-auto h-10 w-10 text-slate-600" />
-            <h2 className="mt-3 font-display text-base font-extrabold text-white">
-              No enquiries here yet
-            </h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Scan a product or tap any nearby shop to ask live stock availability.
-            </p>
-            <Link
-              to="/customer/scan"
-              className="mt-4 inline-flex items-center gap-1.5 rounded-2xl bg-violet-500 px-5 py-2.5 text-xs font-extrabold text-white"
-            >
-              <Camera className="h-3.5 w-3.5" />
-              Scan a Product
-            </Link>
+      <div className="px-4 py-4">
+        {!isOnline && (
+          <div className="mb-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-900">
+            <WifiOff size={16} className="shrink-0 text-amber-700" />
+            <span>You’re offline — showing saved enquiries.</span>
           </div>
-        ) : (
-          filtered.map((enq) => {
-            const contact = contactsById[enq.id] || null;
-            return (
-              <article
-                key={enq.id}
-                className="rounded-3xl border border-white/[0.08] bg-[#14141D] p-4"
+        )}
+
+        {/* KPI Summary Strip */}
+        <div className="grid grid-cols-3 gap-2.5">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-center">
+            <p className="font-display text-xl font-extrabold text-amber-900">{counts.pending}</p>
+            <p className="text-[11px] font-semibold text-amber-800">Pending</p>
+          </div>
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-center">
+            <p className="font-display text-xl font-extrabold text-emerald-800">{counts.confirmed}</p>
+            <p className="text-[11px] font-semibold text-emerald-700">YES</p>
+          </div>
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-center">
+            <p className="font-display text-xl font-extrabold text-rose-800">{counts.unavailable}</p>
+            <p className="text-[11px] font-semibold text-rose-700">NO</p>
+          </div>
+        </div>
+
+        {/* Filter Pills */}
+        <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto pb-1">
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFilter(f.id)}
+              className={cn(
+                'h-11 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors',
+                filter === f.id
+                  ? 'bg-brand-600 text-white'
+                  : 'border border-gray-200 bg-ivory text-charcoal active:bg-brand-50'
+              )}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Enquiry List */}
+        <div className="mt-4 space-y-3">
+          {loading ? (
+            <EnquiryListSkeleton count={3} />
+          ) : errorMsg ? (
+            <div className="rounded-2xl bg-rose-50 p-6 text-center">
+              <AlertCircle size={32} className="mx-auto text-rose-600" />
+              <p className="mt-2 font-semibold text-charcoal">Could not load enquiries</p>
+              <p className="mt-1 text-sm text-muted">{errorMsg}</p>
+              <button
+                type="button"
+                onClick={() => loadEnquiries()}
+                className="mt-3 h-11 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-violet-300">
-                      {enq.shortId} · {enq.shopName || 'Local Shop'}
-                    </p>
-                    <h3 className="mt-0.5 truncate font-display text-sm font-extrabold text-white">
-                      {enq.productName}
-                    </h3>
-                    <p className="text-[11px] text-slate-400">
-                      Qty: {enq.quantity || 1}
-                      {enq.category ? ` · ${enq.category}` : ''}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    {enq.status === 'confirmed' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                        <CheckCircle2 className="h-3 w-3" />
-                        Confirmed
-                      </span>
-                    ) : enq.status === 'unavailable' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-[10px] font-bold text-rose-300">
-                        <XCircle className="h-3 w-3" />
-                        Unavailable
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
-                        <Clock className="h-3 w-3" />
-                        Awaiting
-                      </span>
-                    )}
-                    {enq.quotedPrice != null && (
-                      <p className="mt-1 font-display text-sm font-extrabold text-emerald-300">
-                        {formatCurrency(enq.quotedPrice, enq.currency || 'INR')}
+                Try again
+              </button>
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="rounded-2xl bg-ivory p-6 text-center">
+              <ClipboardList size={36} className="mx-auto text-muted" />
+              <h2 className="mt-2 font-display text-base font-bold text-charcoal">
+                No enquiries here yet
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Scan a product or tap any nearby shop to check live stock.
+              </p>
+              <Link
+                to="/customer/scan"
+                className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-brand-600 px-5 text-sm font-semibold text-white active:bg-brand-700"
+              >
+                <Camera size={18} />
+                Scan a product
+              </Link>
+            </div>
+          ) : (
+            filtered.map((enq) => {
+              const contact = contactsById[enq.id] || null;
+              return (
+                <article
+                  key={enq.id}
+                  className="rounded-2xl border border-gray-200 bg-white p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[11px] font-semibold text-brand-600">
+                        {enq.shortId} · {enq.shopName || 'Local Shop'}
                       </p>
-                    )}
+                      <h3 className="mt-0.5 truncate font-display text-base font-bold text-charcoal">
+                        {enq.productName}
+                      </h3>
+                      <p className="text-xs text-muted">
+                        Qty: {enq.quantity || 1}
+                        {enq.category ? ` · ${enq.category}` : ''}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      {enq.status === 'confirmed' ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                          <CheckCircle2 size={12} />
+                          YES
+                        </span>
+                      ) : enq.status === 'unavailable' ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">
+                          <XCircle size={12} />
+                          NO
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+                          <Clock size={12} />
+                          Pending
+                        </span>
+                      )}
+                      {enq.quotedPrice != null && (
+                        <p className="mt-1 font-display text-sm font-extrabold text-brand-600">
+                          {formatCurrency(enq.quotedPrice, enq.currency || 'INR')}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                {enq.sellerNote && (
-                  <p className="mt-2.5 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2 text-[11px] text-slate-200">
-                    Seller note: “{enq.sellerNote}”
-                  </p>
-                )}
+                  {enq.sellerNote && (
+                    <p className="mt-2.5 rounded-xl bg-ivory px-3 py-2 text-xs text-charcoal">
+                      Seller note: “{enq.sellerNote}”
+                    </p>
+                  )}
 
-                <StatusTimeline status={enq.status} />
+                  <StatusTimeline status={enq.status} />
 
-                <div className="mt-3 flex items-center gap-2">
-                  {enq.status === 'confirmed' && (
-                    contact?.seller_phone ? (
-                      <a
-                        href={`tel:${contact.seller_phone}`}
-                        className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 py-2 text-xs font-extrabold text-[#0B0B10]"
+                  <div className="mt-3 flex items-center gap-2">
+                    {enq.status === 'confirmed' && (
+                      contact?.seller_phone || contact?.phone ? (
+                        <a
+                          href={`tel:${contact.seller_phone || contact.phone}`}
+                          className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-xs font-semibold text-white active:bg-emerald-700"
+                        >
+                          <Phone size={15} />
+                          Call shop
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleRevealContact(enq.id)}
+                          className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-xs font-semibold text-white active:bg-emerald-700"
+                        >
+                          <Phone size={15} />
+                          Show phone
+                        </button>
+                      )
+                    )}
+
+                    {enq.shopId && (
+                      <Link
+                        to={`/shop/${enq.shopId}`}
+                        className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white text-xs font-semibold text-charcoal active:bg-ivory"
                       >
-                        <Phone className="h-3.5 w-3.5" />
-                        Call Shop
-                      </a>
-                    ) : (
+                        <Store size={15} className="text-brand-600" />
+                        View shop
+                      </Link>
+                    )}
+
+                    {enq.status === 'pending' && (
                       <button
                         type="button"
-                        onClick={() => handleRevealContact(enq.id)}
-                        className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 py-2 text-xs font-extrabold text-[#0B0B10]"
+                        disabled={cancellingId === enq.id}
+                        onClick={() => handleCancel(enq.id)}
+                        aria-label="Cancel enquiry"
+                        className="grid size-11 shrink-0 place-items-center rounded-xl border border-rose-200 bg-rose-50 text-rose-600 active:bg-rose-100 disabled:opacity-50"
                       >
-                        <Phone className="h-3.5 w-3.5" />
-                        Show Phone
+                        <Trash2 size={16} />
                       </button>
-                    )
-                  )}
-
-                  {enq.shopId && (
-                    <Link
-                      to={`/shop/${enq.shopId}`}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] py-2 text-xs font-bold text-slate-200"
-                    >
-                      <Store className="h-3.5 w-3.5 text-violet-300" />
-                      View Shop
-                    </Link>
-                  )}
-
-                  {enq.status === 'pending' && (
-                    <button
-                      type="button"
-                      disabled={cancellingId === enq.id}
-                      onClick={() => handleCancel(enq.id)}
-                      aria-label="Cancel enquiry"
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-500/25 bg-rose-500/10 text-rose-300 disabled:opacity-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              </article>
-            );
-          })
-        )}
+                    )}
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
       </div>
     </AppShell>
   );

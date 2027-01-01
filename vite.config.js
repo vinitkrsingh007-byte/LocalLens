@@ -80,8 +80,8 @@ export default defineConfig(({ mode }) => {
           short_name: 'LocalLens',
           description:
             'Snap a product, match with verified local retailers and wholesalers, and confirm real-time stock availability nearby.',
-          theme_color: '#0B0B10',
-          background_color: '#0B0B10',
+          theme_color: '#123D32',
+          background_color: '#FFFFFF',
           display: 'standalone',
           start_url: '/app',
           scope: '/',

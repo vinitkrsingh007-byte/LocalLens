@@ -13,6 +13,9 @@ import {
   Search,
   RefreshCw,
   WifiOff,
+  AlertCircle,
+  Store,
+  X,
 } from 'lucide-react';
 import AppShell from '../../layouts/AppShell';
 import MapPlaceholder from '../../components/MapPlaceholder';
@@ -35,29 +38,29 @@ function haversineKm(lat1, lng1, lat2, lng2) {
   const a =
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(2));
+  return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1));
 }
 
 function StatusPill({ status }) {
   if (status === 'confirmed') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 ring-1 ring-inset ring-emerald-400/30">
-        <CheckCircle2 className="h-3 w-3" />
-        Confirmed
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+        <CheckCircle2 size={12} />
+        YES
       </span>
     );
   }
   if (status === 'unavailable') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-bold text-rose-300 ring-1 ring-inset ring-rose-400/30">
-        <XCircle className="h-3 w-3" />
-        Unavailable
+      <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">
+        <XCircle size={12} />
+        NO
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 ring-1 ring-inset ring-amber-400/30">
-      <Clock className="h-3 w-3" />
+    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+      <Clock size={12} />
       Awaiting
     </span>
   );
@@ -71,7 +74,8 @@ export default function NearbyResultsPage() {
 
   const [shops, setShops] = useState(() => loadLastResults());
   const [enquiriesByShop, setEnquiriesByShop] = useState({});
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => loadLastResults().length === 0);
+  const [errorMsg, setErrorMsg] = useState('');
   const [submittingShopId, setSubmittingShopId] = useState(null);
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -84,6 +88,7 @@ export default function NearbyResultsPage() {
   const product = selectedProduct || SAMPLE_PRODUCTS[0];
 
   const fetchData = useCallback(async () => {
+    setErrorMsg('');
     if (!isOnline) {
       const cached = loadLastResults();
       setShops(cached);
@@ -92,7 +97,7 @@ export default function NearbyResultsPage() {
       return;
     }
     try {
-      setLoading(true);
+      setLoading((prev) => prev || shops.length === 0);
       const activeShops = await shopsService.listActiveShops();
       setShops(activeShops);
       saveLastResults(activeShops);
@@ -113,16 +118,12 @@ export default function NearbyResultsPage() {
       if (cached.length > 0) {
         setShops(cached);
       } else {
-        showToast({
-          title: 'Load failed',
-          description: err?.message || 'Could not load nearby shops.',
-          tone: 'error',
-        });
+        setErrorMsg(err?.message || 'Could not load nearby shops.');
       }
     } finally {
       setLoading(false);
     }
-  }, [user?.id, isOnline, showToast]);
+  }, [user?.id, isOnline]);
 
   useEffect(() => {
     fetchData();
@@ -132,7 +133,7 @@ export default function NearbyResultsPage() {
   useRealtimeTable({
     table: 'enquiries',
     filter: user?.id ? `customer_id=eq.${user.id}` : undefined,
-    enabled: Boolean(user?.id),
+    enabled: Boolean(user?.id) && isOnline,
     onChange: (payload) => {
       fetchData();
       if (payload?.eventType === 'UPDATE') {
@@ -217,7 +218,6 @@ export default function NearbyResultsPage() {
     try {
       setSubmittingShopId(seller.id);
 
-      // Upload real scanned/picked photo to Supabase Storage if available
       let uploadedImageUrl = '';
       if (product.imageFile) {
         try {
@@ -228,7 +228,6 @@ export default function NearbyResultsPage() {
           });
           uploadedImageUrl = uploaded.publicUrl || '';
         } catch {
-          // Graceful fallback if Phase 6 Storage bucket is not applied yet
           uploadedImageUrl = '';
         }
       } else if (product.image && /^https?:\/\//i.test(product.image)) {
@@ -263,12 +262,83 @@ export default function NearbyResultsPage() {
   };
 
   return (
-    <AppShell role="customer" hideHeader fullBleed>
-      {/* Full-height Dark Map behind Bottom Sheet */}
-      <div className="relative h-[calc(100dvh-84px-env(safe-area-inset-bottom,0px))] w-full overflow-hidden">
+    <AppShell
+      role="customer"
+      fullBleed
+      customHeader={
+        <div className="sticky top-0 z-20 bg-brand-600 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] text-white">
+          <div className="flex items-center gap-2 rounded-xl bg-white pl-3 pr-1">
+            <Search size={18} className="shrink-0 text-muted" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder={`Search nearby for ${product.name}...`}
+              aria-label="Search nearby shops"
+              className="h-12 min-w-0 flex-1 bg-transparent text-base text-charcoal outline-none placeholder:text-muted"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                aria-label="Clear search"
+                className="grid size-9 shrink-0 place-items-center rounded-lg text-muted active:bg-ivory"
+              >
+                <X size={16} />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleLocateMe}
+              disabled={locating}
+              aria-label="Use GPS location"
+              className="grid size-10 shrink-0 place-items-center rounded-lg bg-limeaccent-300 text-brand-600 active:bg-limeaccent-400"
+            >
+              {locating ? <Loader2 size={18} className="animate-spin" /> : <LocateFixed size={18} />}
+            </button>
+          </div>
+
+          <div className="mt-2.5 flex items-center justify-between gap-2">
+            <div className="flex gap-2 overflow-x-auto no-scrollbar">
+              {[
+                { id: 'all', label: 'All shops' },
+                { id: 'retailer', label: 'Retailers' },
+                { id: 'wholesaler', label: 'Wholesalers' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSellerType(tab.id)}
+                  className={cn(
+                    'h-9 shrink-0 rounded-full px-3.5 text-xs font-semibold transition-colors',
+                    sellerType === tab.id
+                      ? 'bg-limeaccent-300 text-brand-600'
+                      : 'bg-white/15 text-white active:bg-white/25'
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            {isOnline && (
+              <button
+                type="button"
+                onClick={fetchData}
+                aria-label="Refresh shops"
+                className="grid size-9 shrink-0 place-items-center rounded-full bg-white/15 text-white active:bg-white/25"
+              >
+                <RefreshCw size={16} className={cn(loading && 'animate-spin')} />
+              </button>
+            )}
+          </div>
+        </div>
+      }
+    >
+      {/* Map + Rounded White Bottom Sheet */}
+      <div className="relative h-[calc(100dvh-12.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-[420px] w-full overflow-hidden bg-ivory">
         <MapPlaceholder
           variant="fullbleed"
-          theme="dark"
+          theme="light"
           sellers={filteredSellers}
           selectedId={selectedSellerId}
           userCoords={userCoords}
@@ -279,116 +349,70 @@ export default function NearbyResultsPage() {
           radiusKm={5}
         />
 
-        {/* Floating Top Search Bar over Dark Map */}
-        <div className="pointer-events-none absolute inset-x-3 top-3 z-[400] space-y-2">
-          <div className="pointer-events-auto flex items-center gap-2 rounded-2xl border border-white/10 bg-[#0E0E15]/90 p-2 shadow-2xl backdrop-blur-xl">
-            <Search className="ml-2 h-4 w-4 shrink-0 text-violet-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={`Search nearby for ${product.name}...`}
-              className="min-w-0 flex-1 bg-transparent py-1 text-xs text-white placeholder:text-slate-400 focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={handleLocateMe}
-              disabled={locating}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-500/20 text-violet-300"
-              title="Use GPS location"
-              aria-label="Use GPS location"
-            >
-              {locating ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <LocateFixed className="h-4 w-4" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={fetchData}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-slate-300"
-              title="Refresh shops"
-              aria-label="Refresh shops"
-            >
-              <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
-            </button>
-          </div>
-
-          {/* Filter Pills */}
-          <div className="pointer-events-auto flex gap-1.5 overflow-x-auto pb-0.5">
-            {[
-              { id: 'all', label: 'All' },
-              { id: 'retailer', label: 'Retailers' },
-              { id: 'wholesaler', label: 'Wholesalers' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSellerType(tab.id)}
-                className={cn(
-                  'shrink-0 rounded-full px-3 py-1 text-[11px] font-bold backdrop-blur-md transition-colors',
-                  sellerType === tab.id
-                    ? 'bg-violet-500 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]'
-                    : 'border border-white/10 bg-[#0E0E15]/85 text-slate-300'
-                )}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Airbnb / Wolt-style Rounded Dark Bottom Sheet over Map */}
         <section
           className={cn(
-            'absolute inset-x-0 bottom-0 z-[450] flex flex-col rounded-t-[2rem] border-t border-white/10 bg-[#12121A]/98 shadow-[0_-16px_48px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-all duration-300',
-            sheetExpanded ? 'h-[58%]' : 'h-[118px]'
+            'absolute inset-x-0 bottom-0 z-[450] flex flex-col rounded-t-3xl border-t border-gray-200 bg-white shadow-[0_-10px_30px_rgba(18,61,50,0.12)] transition-all duration-300',
+            sheetExpanded ? 'h-[62%]' : 'h-[82px]'
           )}
         >
-          {/* Handle / Toggle */}
+          {/* Toggle Handle */}
           <button
             type="button"
             onClick={() => setSheetExpanded((p) => !p)}
-            className="flex w-full flex-col items-center gap-1.5 px-5 pb-2.5 pt-3 text-left"
+            className="flex min-h-[68px] w-full shrink-0 flex-col items-center justify-center gap-1 px-4 pb-2 pt-2.5 text-left"
           >
-            <span className="h-1 w-10 rounded-full bg-white/20" />
-            <div className="flex w-full items-center justify-between">
-              <div>
-                <p className="font-display text-sm font-extrabold text-white">
-                  {filteredSellers.length} nearby{' '}
-                  {filteredSellers.length === 1 ? 'shop' : 'shops'}
+            <span className="h-1 w-10 rounded-full bg-gray-300" />
+            <div className="flex w-full items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate font-display text-sm font-extrabold text-charcoal">
+                  {filteredSellers.length} nearby {filteredSellers.length === 1 ? 'shop' : 'shops'}
                 </p>
-                <p className="text-[11px] text-slate-400">
+                <p className="truncate text-xs text-muted">
                   {!isOnline ? (
-                    <span className="inline-flex items-center gap-1 text-amber-300">
-                      <WifiOff className="h-3 w-3" />
+                    <span className="inline-flex items-center gap-1 font-medium text-amber-700">
+                      <WifiOff size={12} />
                       Offline · Saved results
                     </span>
                   ) : (
                     <>
-                      Matching: <span className="text-violet-300">{product.name}</span>
+                      Matching: <span className="font-semibold text-brand-600">{product.name}</span>
                     </>
                   )}
                 </p>
               </div>
-              {sheetExpanded ? (
-                <ChevronDown className="h-4 w-4 text-slate-400" />
-              ) : (
-                <ChevronUp className="h-4 w-4 text-slate-400" />
-              )}
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ivory text-brand-600">
+                {sheetExpanded ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
+              </span>
             </div>
           </button>
 
-          {/* Shop Listing Cards inside Bottom Sheet */}
-          <div className="flex-1 space-y-2.5 overflow-y-auto px-4 pb-8">
+          {/* Shop List */}
+          <div className="flex-1 space-y-3 overflow-y-auto px-4 pb-4">
             {loading ? (
-              <div className="py-8 text-center text-xs text-slate-400">Loading shops...</div>
+              <div className="space-y-3" aria-busy="true">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="app-shimmer h-28 rounded-2xl border border-gray-200" />
+                ))}
+              </div>
+            ) : errorMsg ? (
+              <div className="rounded-2xl bg-rose-50 p-5 text-center">
+                <AlertCircle size={28} className="mx-auto text-rose-600" />
+                <p className="mt-2 font-semibold text-charcoal">Could not load shops</p>
+                <p className="mt-0.5 text-xs text-muted">{errorMsg}</p>
+                <button
+                  type="button"
+                  onClick={fetchData}
+                  className="mt-3 h-11 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white"
+                >
+                  Try again
+                </button>
+              </div>
             ) : filteredSellers.length === 0 ? (
-              <div className="rounded-2xl border border-white/[0.07] bg-[#1A1A26] p-5 text-center">
-                <p className="text-sm font-bold text-white">No active shops yet</p>
-                <p className="mt-1 text-xs text-slate-400">
-                  Approved local retailers &amp; wholesalers will appear here and on the map.
+              <div className="rounded-2xl bg-ivory p-5 text-center">
+                <Store size={32} className="mx-auto text-muted" />
+                <p className="mt-2 font-semibold text-charcoal">No matching shops yet</p>
+                <p className="mt-0.5 text-xs text-muted">
+                  Try another filter or clear your search term.
                 </p>
               </div>
             ) : (
@@ -400,16 +424,14 @@ export default function NearbyResultsPage() {
                     key={seller.id}
                     onClick={() => setSelectedSellerId(seller.id)}
                     className={cn(
-                      'rounded-2xl border p-3.5 transition-all',
-                      isSelected
-                        ? 'border-violet-400/50 bg-[#1B1B29]'
-                        : 'border-white/[0.07] bg-[#171722]'
+                      'rounded-2xl border bg-white p-3.5 transition-colors',
+                      isSelected ? 'border-brand-600 ring-1 ring-brand-600/20' : 'border-gray-200'
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-300">
+                          <span className="rounded-full bg-ivory px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-charcoal">
                             {seller.type}
                           </span>
                           {enquiry && <StatusPill status={enquiry.status} />}
@@ -417,24 +439,24 @@ export default function NearbyResultsPage() {
                         <Link
                           to={`/shop/${seller.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="mt-1.5 block truncate font-display text-sm font-bold text-white hover:text-violet-300"
+                          className="mt-1.5 block truncate font-display text-base font-bold text-charcoal"
                         >
                           {seller.name}
                         </Link>
-                        <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400">
-                          <MapPin className="h-3 w-3 shrink-0 text-violet-400" />
+                        <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
+                          <MapPin size={12} className="shrink-0 text-brand-600" />
                           <span className="truncate">{seller.city || seller.address}</span>
                         </p>
                       </div>
 
                       <div className="shrink-0 text-right">
                         {seller.distanceKm != null && (
-                          <span className="inline-block rounded-full bg-violet-500/20 px-2 py-0.5 text-[10px] font-bold text-violet-300">
+                          <span className="inline-block rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-600">
                             {formatDistance(seller.distanceKm)}
                           </span>
                         )}
                         {enquiry?.quotedPrice != null && (
-                          <p className="mt-1 font-display text-xs font-extrabold text-emerald-300">
+                          <p className="mt-1 font-display text-sm font-extrabold text-brand-600">
                             {formatCurrency(enquiry.quotedPrice, enquiry.currency || 'INR')}
                           </p>
                         )}
@@ -450,27 +472,27 @@ export default function NearbyResultsPage() {
                           handleEnquire(seller);
                         }}
                         className={cn(
-                          'flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors',
+                          'flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors',
                           enquiry
-                            ? 'bg-white/[0.06] text-slate-400'
-                            : 'bg-violet-500 text-white hover:bg-violet-400'
+                            ? 'bg-ivory text-muted'
+                            : 'bg-brand-600 text-white active:bg-brand-700'
                         )}
                       >
-                        <Send className="h-3.5 w-3.5" />
+                        <Send size={14} />
                         {enquiry
                           ? enquiry.status === 'confirmed'
                             ? 'Confirmed YES'
                             : enquiry.status === 'unavailable'
                               ? 'Unavailable'
-                              : 'Awaiting Reply'
+                              : 'Awaiting reply'
                           : submittingShopId === seller.id
                             ? 'Asking...'
-                            : 'Ask Availability'}
+                            : 'Ask stock'}
                       </button>
                       <Link
                         to={`/shop/${seller.id}`}
                         onClick={(e) => e.stopPropagation()}
-                        className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.09]"
+                        className="flex h-11 items-center justify-center rounded-xl border border-gray-200 bg-white px-4 text-xs font-semibold text-charcoal active:bg-ivory"
                       >
                         Shop
                       </Link>

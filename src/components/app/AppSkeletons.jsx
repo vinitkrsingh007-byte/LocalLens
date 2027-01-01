@@ -1,5 +1,5 @@
 export function BannerSkeleton() {
-  return <div className="app-shimmer h-36 w-full rounded-3xl border border-white/[0.06]" />;
+  return <div className="app-shimmer h-36 w-full rounded-2xl border border-gray-200" />;
 }
 
 export function ShopCarouselSkeleton() {
@@ -8,7 +8,7 @@ export function ShopCarouselSkeleton() {
       {[0, 1, 2].map((i) => (
         <div
           key={i}
-          className="app-shimmer h-36 w-52 shrink-0 rounded-2xl border border-white/[0.06]"
+          className="app-shimmer h-36 w-52 shrink-0 rounded-2xl border border-gray-200"
         />
       ))}
     </div>
@@ -17,17 +17,17 @@ export function ShopCarouselSkeleton() {
 
 export function ProductGridSkeleton({ count = 4 }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3" aria-busy="true" aria-label="Loading products">
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="overflow-hidden rounded-2xl border border-white/[0.06] bg-[#14141D]"
+          className="overflow-hidden rounded-2xl border border-gray-200 bg-white"
         >
           <div className="app-shimmer aspect-square w-full" />
           <div className="space-y-2 p-3">
             <div className="app-shimmer h-3 w-3/4 rounded-full" />
             <div className="app-shimmer h-2.5 w-1/2 rounded-full" />
-            <div className="app-shimmer h-7 w-full rounded-xl" />
+            <div className="app-shimmer h-9 w-full rounded-xl" />
           </div>
         </div>
       ))}
@@ -37,13 +37,13 @@ export function ProductGridSkeleton({ count = 4 }) {
 
 export function EnquiryListSkeleton({ count = 3 }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" aria-busy="true" aria-label="Loading enquiries">
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="rounded-2xl border border-white/[0.06] bg-[#14141D] p-4 space-y-3"
+          className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4"
         >
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-2">
             <div className="app-shimmer h-4 w-2/3 rounded-full" />
             <div className="app-shimmer h-5 w-20 rounded-full" />
           </div>

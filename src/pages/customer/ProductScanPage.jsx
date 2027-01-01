@@ -216,208 +216,222 @@ export default function ProductScanPage() {
   };
 
   return (
-    <AppShell role="customer" title="LocalLens Scan" subtitle="Snap a product to search nearby">
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        className="sr-only"
-        onChange={handleGalleryFile}
-      />
+    <AppShell role="customer" title="Scan a product" subtitle="Snap or upload to check local stock">
+      <div className="px-4 py-4">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="sr-only"
+          onChange={handleGalleryFile}
+        />
 
-      {/* Camera-first Viewfinder */}
-      <div className="relative h-[42vh] min-h-[260px] w-full overflow-hidden rounded-[2rem] border border-white/10 bg-[#15151E]">
-        {cameraActive ? (
-          <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover" />
-        ) : previewUrl ? (
-          <img
-            src={previewUrl}
-            alt={fileName || 'Product preview'}
-            className={cn(
-              'h-full w-full object-contain p-8 transition-all duration-300',
-              scanState === 'loading' && 'scale-[0.97] brightness-75'
-            )}
-          />
-        ) : (
-          <div className="flex h-full flex-col items-center justify-center px-8 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-violet-500/15 text-violet-300 ring-1 ring-inset ring-violet-400/30">
-              <Camera className="h-8 w-8" />
-            </div>
-            <p className="mt-5 font-display text-lg font-bold text-white">Point at any product</p>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-              Take a photo or upload one from your gallery.
-            </p>
+        {/* Offline notice */}
+        {!isOnline && (
+          <div className="mb-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-900">
+            <WifiOff size={16} className="shrink-0 text-amber-700" />
+            <span>You’re offline — AI scan needs internet. Saved searches stay available.</span>
           </div>
         )}
 
-        {/* Google Lens-style Corner Brackets */}
-        <div className="pointer-events-none absolute inset-6">
-          <span className="absolute left-0 top-0 h-8 w-8 rounded-tl-2xl border-l-2 border-t-2 border-violet-400/80" />
-          <span className="absolute right-0 top-0 h-8 w-8 rounded-tr-2xl border-r-2 border-t-2 border-violet-400/80" />
-          <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-2xl border-b-2 border-l-2 border-violet-400/80" />
-          <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-2xl border-b-2 border-r-2 border-violet-400/80" />
-        </div>
-
-        {/* AI Scanning Laser Animation */}
-        {scanState === 'loading' && (
-          <div className="pointer-events-none absolute inset-0 bg-violet-950/35">
-            <div className="animate-ll-scan-laser absolute inset-x-8 h-0.5 rounded-full bg-violet-400 shadow-[0_0_20px_6px_rgba(139,92,246,0.75)]" />
-            <div className="absolute inset-x-0 bottom-6 flex justify-center">
-              <span className="inline-flex items-center gap-2 rounded-full bg-[#0B0B10]/85 px-4 py-1.5 text-xs font-semibold text-violet-200 ring-1 ring-violet-400/40 backdrop-blur-md">
-                <Sparkles className="h-3.5 w-3.5 animate-pulse text-violet-400" />
-                AI identifying product...
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Reset X Button */}
-        {(previewUrl || cameraActive) && scanState !== 'loading' && (
-          <button
-            type="button"
-            onClick={handleReset}
-            className="absolute right-3.5 top-3.5 flex h-9 w-9 items-center justify-center rounded-full bg-[#0B0B10]/75 text-white ring-1 ring-white/15 backdrop-blur-md hover:bg-[#0B0B10]"
-            aria-label="Clear image"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
-
-        <canvas ref={canvasRef} className="hidden" />
-      </div>
-
-      {/* Errors / Offline notice */}
-      {!isOnline && (
-        <div className="mb-3 flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-          <WifiOff className="h-4 w-4 shrink-0 text-amber-400" />
-          <span>You’re offline — AI scan needs internet. Saved searches stay available.</span>
-        </div>
-      )}
-      {(cameraError || scanError) && (
-        <div className="mt-3 flex items-start gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-          <span>{cameraError || scanError}</span>
-        </div>
-      )}
-
-      {/* Editable AI Product Tag Card */}
-      {scanState === 'matched' && matchedProduct ? (
-        <div className="mt-4 rounded-3xl border border-violet-400/30 bg-[#15151E] p-4 shadow-[0_12px_40px_rgba(139,92,246,0.18)]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-violet-300">
-              <Pencil className="h-3 w-3" />
-              Editable Product Tag
-            </span>
-            <span className="rounded-full bg-violet-500/20 px-2.5 py-0.5 text-[10px] font-bold text-violet-200">
-              {matchedProduct.source === 'gemini' ? 'Gemini AI' : 'Sample'}
-            </span>
-          </div>
-
-          <div className="mt-3 space-y-2.5">
-            <input
-              type="text"
-              value={editedName}
-              onChange={(e) => setEditedName(e.target.value)}
-              aria-label="Product name"
-              className="w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-sm font-semibold text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-500/25"
-            />
-            <input
-              type="text"
-              value={editedCategory}
-              onChange={(e) => setEditedCategory(e.target.value)}
-              aria-label="Product category"
-              className="w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={handleFindSellers}
-            className="mt-3.5 flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-500 py-3.5 text-sm font-bold text-white shadow-[0_6px_24px_rgba(139,92,246,0.45)] transition-colors hover:bg-violet-400"
-          >
-            Find Nearby Sellers
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
-      ) : (
-        /* Large Camera Shutter Controls */
-        <div className="mt-5 flex items-center justify-center gap-6">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-[#15151E] text-slate-200 transition-colors hover:border-violet-400/50 hover:text-violet-300"
-            title="Upload photo"
-            aria-label="Upload photo"
-          >
-            <ImagePlus className="h-5 w-5" />
-          </button>
-
+        {/* Camera-first Viewfinder */}
+        <div className="relative h-[40vh] min-h-[260px] w-full overflow-hidden rounded-3xl border border-gray-200 bg-brand-900">
           {cameraActive ? (
-            <button
-              type="button"
-              onClick={captureFrame}
-              className="animate-ll-violet-pulse flex h-[74px] w-[74px] items-center justify-center rounded-full bg-violet-500 text-white shadow-[0_0_28px_rgba(139,92,246,0.6)] ring-4 ring-violet-300/30 transition-transform active:scale-95"
-              aria-label="Capture photo"
-            >
-              <Aperture className="h-8 w-8" />
-            </button>
+            <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover" />
+          ) : previewUrl ? (
+            <img
+              src={previewUrl}
+              alt={fileName || 'Product preview'}
+              className={cn(
+                'h-full w-full bg-ivory object-contain p-6 transition-all duration-300',
+                scanState === 'loading' && 'scale-[0.97] brightness-90'
+              )}
+            />
           ) : (
+            <div className="flex h-full flex-col items-center justify-center bg-ivory px-6 text-center">
+              <div className="grid size-16 place-items-center rounded-2xl bg-brand-600 text-limeaccent-300 shadow-sm">
+                <Camera size={32} strokeWidth={1.75} />
+              </div>
+              <p className="mt-4 font-display text-lg font-extrabold text-charcoal">
+                Point at any product
+              </p>
+              <p className="mt-1 text-sm text-muted">
+                Take a photo or choose one from your gallery.
+              </p>
+            </div>
+          )}
+
+          {/* Viewfinder Corner Brackets */}
+          <div className="pointer-events-none absolute inset-5">
+            <span className="absolute left-0 top-0 h-8 w-8 rounded-tl-2xl border-l-2 border-t-2 border-brand-600" />
+            <span className="absolute right-0 top-0 h-8 w-8 rounded-tr-2xl border-r-2 border-t-2 border-brand-600" />
+            <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-2xl border-b-2 border-l-2 border-brand-600" />
+            <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-2xl border-b-2 border-r-2 border-brand-600" />
+          </div>
+
+          {/* AI Scanning Laser Animation */}
+          {scanState === 'loading' && (
+            <div className="pointer-events-none absolute inset-0 bg-brand-900/25">
+              <div className="animate-ll-scan-laser absolute inset-x-8 h-1 rounded-full bg-limeaccent-300 shadow-[0_0_18px_4px_rgba(183,227,107,0.85)]" />
+              <div className="absolute inset-x-0 bottom-5 flex justify-center">
+                <span className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-4 py-1.5 text-xs font-semibold text-white shadow-md">
+                  <Sparkles size={14} className="animate-pulse text-limeaccent-300" />
+                  Identifying product...
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Clear Preview Button */}
+          {(previewUrl || cameraActive) && scanState !== 'loading' && (
             <button
               type="button"
-              disabled={scanState === 'loading'}
-              onClick={handleIdentify}
-              className="animate-ll-violet-pulse flex h-[74px] w-[74px] items-center justify-center rounded-full bg-violet-500 text-white shadow-[0_0_28px_rgba(139,92,246,0.6)] ring-4 ring-violet-300/30 transition-transform active:scale-95 disabled:opacity-60"
-              aria-label={previewUrl ? 'Identify product' : 'Start camera'}
+              onClick={handleReset}
+              className="absolute right-3 top-3 grid size-11 place-items-center rounded-full bg-white text-charcoal shadow-md active:bg-ivory"
+              aria-label="Clear image"
             >
-              {previewUrl ? <Sparkles className="h-8 w-8" /> : <Camera className="h-8 w-8" />}
+              <X size={20} />
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={handleReset}
-            className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-[#15151E] text-slate-200 transition-colors hover:border-violet-400/50 hover:text-violet-300"
-            title="Reset"
-            aria-label="Reset scanner"
-          >
-            <RotateCcw className="h-5 w-5" />
-          </button>
+          <canvas ref={canvasRef} className="hidden" />
         </div>
-      )}
 
-      <p className="mt-2.5 text-center text-[11px] font-medium text-slate-500">
-        {cameraActive
-          ? 'Tap shutter to capture'
-          : previewUrl
-            ? scanState === 'matched'
-              ? 'Edit product tag above or retake photo'
-              : 'Tap sparkle button to run AI scan'
-            : 'Tap camera to scan · or pick a quick sample below'}
-      </p>
+        {/* Camera / Scan Errors */}
+        {(cameraError || scanError) && (
+          <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-900">
+            <AlertCircle size={16} className="mt-0.5 shrink-0 text-amber-700" />
+            <span>{cameraError || scanError}</span>
+          </div>
+        )}
 
-      {/* Quick Sample Chips */}
-      <div className="mt-5">
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-          Quick Try
-        </p>
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {SAMPLE_PRODUCTS.slice(0, 4).map((product) => (
-            <button
-              key={product.id}
-              type="button"
-              onClick={() => handleSamplePick(product)}
-              className="flex shrink-0 items-center gap-2 rounded-2xl border border-white/[0.08] bg-[#15151E] px-2.5 py-2 text-left transition-colors hover:border-violet-400/40"
-            >
-              <img
-                src={product.image}
-                alt={product.name}
-                className="h-8 w-8 rounded-lg bg-white/90 object-contain p-1"
-              />
-              <span className="max-w-[96px] truncate text-[11px] font-semibold text-slate-200">
-                {product.category}
+        {/* Editable AI Product Tag Card */}
+        {scanState === 'matched' && matchedProduct ? (
+          <div className="mt-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600">
+                <Pencil size={14} />
+                Confirm product details
               </span>
+              <span className="rounded-full bg-limeaccent-100 px-2.5 py-0.5 text-[11px] font-semibold text-brand-600">
+                {matchedProduct.source === 'gemini' ? 'AI match' : 'Sample'}
+              </span>
+            </div>
+
+            <div className="mt-3 space-y-2.5">
+              <div>
+                <label htmlFor="scan-product-name" className="mb-1 block text-xs font-semibold text-muted">
+                  Product name
+                </label>
+                <input
+                  id="scan-product-name"
+                  type="text"
+                  value={editedName}
+                  onChange={(e) => setEditedName(e.target.value)}
+                  className="h-12 w-full rounded-xl border border-gray-200 bg-ivory px-3.5 text-base font-semibold text-charcoal outline-none focus:border-brand-600 focus:bg-white"
+                />
+              </div>
+              <div>
+                <label htmlFor="scan-product-cat" className="mb-1 block text-xs font-semibold text-muted">
+                  Category
+                </label>
+                <input
+                  id="scan-product-cat"
+                  type="text"
+                  value={editedCategory}
+                  onChange={(e) => setEditedCategory(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-gray-200 bg-ivory px-3.5 text-sm text-charcoal outline-none focus:border-brand-600 focus:bg-white"
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleFindSellers}
+              className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 text-sm font-semibold text-white active:bg-brand-700"
+            >
+              Find nearby shops
+              <ArrowRight size={18} />
             </button>
-          ))}
+          </div>
+        ) : (
+          /* Camera Shutter Controls (>= 44px tap targets) */
+          <div className="mt-5 flex items-center justify-center gap-5">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex h-12 w-12 items-center justify-center rounded-2xl border border-gray-200 bg-white text-charcoal active:bg-ivory"
+              aria-label="Upload photo from gallery"
+            >
+              <ImagePlus size={22} />
+            </button>
+
+            {cameraActive ? (
+              <button
+                type="button"
+                onClick={captureFrame}
+                className="flex size-[72px] items-center justify-center rounded-full bg-brand-600 text-limeaccent-300 shadow-lg ring-4 ring-limeaccent-200 active:scale-95"
+                aria-label="Capture photo"
+              >
+                <Aperture size={34} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={scanState === 'loading'}
+                onClick={handleIdentify}
+                className="flex size-[72px] items-center justify-center rounded-full bg-brand-600 text-limeaccent-300 shadow-lg ring-4 ring-limeaccent-200 active:scale-95 disabled:opacity-60"
+                aria-label={previewUrl ? 'Identify product' : 'Start camera'}
+              >
+                {previewUrl ? <Sparkles size={32} /> : <Camera size={32} />}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleReset}
+              className="flex h-12 w-12 items-center justify-center rounded-2xl border border-gray-200 bg-white text-charcoal active:bg-ivory"
+              aria-label="Reset scanner"
+            >
+              <RotateCcw size={20} />
+            </button>
+          </div>
+        )}
+
+        <p className="mt-2.5 text-center text-xs font-medium text-muted">
+          {cameraActive
+            ? 'Tap shutter to capture'
+            : previewUrl
+              ? scanState === 'matched'
+                ? 'Edit product tag above or retake photo'
+                : 'Tap sparkle button to run AI scan'
+              : 'Tap camera to scan · or pick a quick sample below'}
+        </p>
+
+        {/* Quick Sample Chips */}
+        <div className="mt-6">
+          <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-muted">
+            Quick try
+          </p>
+          <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
+            {SAMPLE_PRODUCTS.slice(0, 4).map((product) => (
+              <button
+                key={product.id}
+                type="button"
+                onClick={() => handleSamplePick(product)}
+                className="flex min-h-[48px] shrink-0 items-center gap-2 rounded-2xl border border-gray-200 bg-white px-3 py-2 text-left active:bg-ivory"
+              >
+                <img
+                  src={product.image}
+                  alt={product.name}
+                  className="size-8 rounded-lg bg-ivory object-contain p-0.5"
+                />
+                <span className="max-w-[100px] truncate text-xs font-semibold text-charcoal">
+                  {product.category}
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </AppShell>

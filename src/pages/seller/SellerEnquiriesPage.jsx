@@ -10,8 +10,10 @@ import {
   Loader2,
   Inbox,
   WifiOff,
+  AlertCircle,
 } from 'lucide-react';
 import AppShell from '../../layouts/AppShell';
+import { EnquiryListSkeleton } from '../../components/app/AppSkeletons';
 import { shopsService, enquiryService } from '../../services/discoveryService';
 import { useRealtimeTable } from '../../hooks/useRealtimeTable';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
@@ -22,21 +24,21 @@ import { cn, formatRelativeTime, formatCurrency } from '../../utils/formatters';
 function SellerStatusPill({ status }) {
   if (status === 'confirmed') {
     return (
-      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 ring-1 ring-inset ring-emerald-400/30">
+      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
         Confirmed
       </span>
     );
   }
   if (status === 'unavailable') {
     return (
-      <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-bold text-rose-300 ring-1 ring-inset ring-rose-400/30">
+      <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">
         Unavailable
       </span>
     );
   }
   return (
-    <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 ring-1 ring-inset ring-amber-400/30">
-      Awaiting
+    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+      Pending
     </span>
   );
 }
@@ -80,11 +82,10 @@ export default function SellerEnquiriesPage() {
     fetchData();
   }, [fetchData]);
 
-  // Live updates: pop new enquiries onto the seller screen instantly
   useRealtimeTable({
     table: 'enquiries',
     filter: shop?.id ? `shop_id=eq.${shop.id}` : undefined,
-    enabled: Boolean(shop?.id),
+    enabled: Boolean(shop?.id) && isOnline,
     onChange: (payload) => {
       fetchData();
       if (payload?.eventType === 'INSERT') {
@@ -178,202 +179,216 @@ export default function SellerEnquiriesPage() {
   return (
     <AppShell
       role="seller"
-      title="Enquiries"
+      title="Seller Enquiries"
       subtitle={shop?.name || 'Fast YES / NO stock replies'}
       headerRight={
         <button
           type="button"
           onClick={fetchData}
-          className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.06] text-slate-300"
+          className="grid size-11 place-items-center rounded-full bg-white/10 active:bg-white/20"
           aria-label="Refresh enquiries"
         >
-          <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
+          <RefreshCw size={18} className={cn(loading && 'animate-spin')} />
         </button>
       }
     >
-      {/* Status Tabs */}
-      <div className="mb-4 flex gap-1.5 overflow-x-auto pb-1">
-        {[
-          { id: 'pending', label: `Awaiting (${counts.pending})` },
-          { id: 'confirmed', label: `Confirmed (${counts.confirmed})` },
-          { id: 'unavailable', label: `Unavailable (${counts.unavailable})` },
-          { id: 'all', label: `All (${counts.all})` },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setStatusFilter(tab.id)}
-            className={cn(
-              'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors',
-              statusFilter === tab.id
-                ? 'bg-violet-500 text-white shadow-[0_0_16px_rgba(139,92,246,0.4)]'
-                : 'border border-white/10 bg-[#15151E] text-slate-400'
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {!isOnline && (
-        <div className="mb-4 flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
-          <WifiOff className="h-4 w-4 shrink-0 text-amber-400" />
-          <span>You’re offline — connect to the internet to send YES / NO replies.</span>
+      <div className="px-4 py-4">
+        {/* Status Filter Pills */}
+        <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto pb-1">
+          {[
+            { id: 'pending', label: `Pending (${counts.pending})` },
+            { id: 'confirmed', label: `YES (${counts.confirmed})` },
+            { id: 'unavailable', label: `NO (${counts.unavailable})` },
+            { id: 'all', label: `All (${counts.all})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id)}
+              className={cn(
+                'h-11 shrink-0 rounded-full px-4 text-xs font-semibold transition-colors',
+                statusFilter === tab.id
+                  ? 'bg-brand-600 text-white'
+                  : 'border border-gray-200 bg-ivory text-charcoal active:bg-brand-50'
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
-      )}
 
-      {loadError && (
-        <div className="mb-4 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-200">
-          {loadError}
-        </div>
-      )}
+        {!isOnline && (
+          <div className="mb-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-900">
+            <WifiOff size={16} className="shrink-0 text-amber-700" />
+            <span>You’re offline — connect to the internet to send YES / NO replies.</span>
+          </div>
+        )}
 
-      {loading ? (
-        <div className="py-12 text-center text-xs text-slate-400">Loading enquiries...</div>
-      ) : filtered.length === 0 ? (
-        <div className="rounded-3xl border border-white/[0.08] bg-[#15151E] p-8 text-center">
-          <Inbox className="mx-auto h-10 w-10 text-slate-600" />
-          <p className="mt-3 font-display text-base font-bold text-white">No enquiries here</p>
-          <p className="mt-1 text-xs text-slate-400">
-            New customer photo requests for your shop will appear here with big YES / NO buttons.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {filtered.map((enq) => {
-            const contact = contactsByEnquiry[enq.id] || null;
-            const isPending = enq.status === 'pending';
-            const isConfirmed = enq.status === 'confirmed';
-            const isBusy = respondingId === enq.id;
+        {loadError && (
+          <div className="mb-4 rounded-2xl bg-rose-50 p-4 text-center">
+            <AlertCircle size={28} className="mx-auto text-rose-600" />
+            <p className="mt-1.5 text-sm font-semibold text-charcoal">{loadError}</p>
+            <button
+              type="button"
+              onClick={fetchData}
+              className="mt-3 h-11 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white"
+            >
+              Try again
+            </button>
+          </div>
+        )}
 
-            return (
-              <article
-                key={enq.id}
-                className="overflow-hidden rounded-3xl border border-white/[0.08] bg-[#15151E]"
-              >
-                {/* Large Product Photo */}
-                <div className="relative flex aspect-[16/10] w-full items-center justify-center bg-[#0F0F16]">
-                  {enq.productImage ? (
-                    <img
-                      src={enq.productImage}
-                      alt={enq.productName}
-                      className="h-full w-full object-contain p-4"
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center text-slate-600">
-                      <ImageOff className="h-10 w-10" />
-                      <span className="mt-1 text-[11px]">No product photo</span>
-                    </div>
-                  )}
-                  <div className="absolute left-3 top-3">
-                    <SellerStatusPill status={enq.status} />
-                  </div>
-                  <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#0B0B10]/80 px-2.5 py-1 text-[10px] font-semibold text-slate-300 backdrop-blur-md">
-                    <Clock className="h-3 w-3" />
-                    {formatRelativeTime(enq.minutesAgo)}
-                  </span>
-                </div>
+        {loading ? (
+          <EnquiryListSkeleton count={3} />
+        ) : filtered.length === 0 ? (
+          <div className="rounded-2xl bg-ivory p-8 text-center">
+            <Inbox size={36} className="mx-auto text-muted" />
+            <p className="mt-2 font-display text-base font-bold text-charcoal">No enquiries here</p>
+            <p className="mt-1 text-sm text-muted">
+              New customer requests for your shop will appear here with large YES / NO buttons.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {filtered.map((enq) => {
+              const contact = contactsByEnquiry[enq.id] || null;
+              const isPending = enq.status === 'pending';
+              const isConfirmed = enq.status === 'confirmed';
+              const isBusy = respondingId === enq.id;
 
-                {/* Details */}
-                <div className="p-4">
-                  <h2 className="font-display text-lg font-extrabold text-white">
-                    {enq.productName}
-                  </h2>
-                  <p className="mt-0.5 text-xs text-slate-400">
-                    {enq.category || 'General'} · Qty {enq.quantity}
-                    {enq.quotedPrice != null
-                      ? ` · Quote ${formatCurrency(enq.quotedPrice, enq.currency || 'INR')}`
-                      : ''}
-                  </p>
-
-                  {enq.message && (
-                    <p className="mt-2.5 rounded-xl bg-white/[0.05] px-3 py-2 text-xs text-slate-300">
-                      “{enq.message}”
-                    </p>
-                  )}
-
-                  {/* HUGE side-by-side YES / NO Buttons */}
-                  {isPending && (
-                    <div className="mt-4 space-y-2.5">
-                      <input
-                        type="number"
-                        min="0"
-                        value={quoteDrafts[enq.id] ?? ''}
-                        onChange={(e) =>
-                          setQuoteDrafts((p) => ({ ...p, [enq.id]: e.target.value }))
-                        }
-                        placeholder="Optional price quote (₹)"
-                        className="w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+              return (
+                <article
+                  key={enq.id}
+                  className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"
+                >
+                  {/* Product Photo */}
+                  <div className="relative flex aspect-[16/10] w-full items-center justify-center bg-ivory">
+                    {enq.productImage ? (
+                      <img
+                        src={enq.productImage}
+                        alt={enq.productName}
+                        className="h-full w-full object-contain p-4"
                       />
-                      <div className="grid grid-cols-2 gap-3">
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => handleRespond(enq, true)}
-                          className="flex h-[58px] items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-base font-extrabold text-slate-950 shadow-[0_6px_22px_rgba(16,185,129,0.35)] transition-transform active:scale-95 disabled:opacity-60"
-                        >
-                          {isBusy ? (
-                            <Loader2 className="h-5 w-5 animate-spin" />
-                          ) : (
-                            <Check className="h-6 w-6" strokeWidth={3} />
-                          )}
-                          YES
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => handleRespond(enq, false)}
-                          className="flex h-[58px] items-center justify-center gap-2 rounded-2xl bg-rose-500/90 text-base font-extrabold text-white shadow-[0_6px_22px_rgba(244,63,94,0.3)] transition-transform active:scale-95 disabled:opacity-60"
-                        >
-                          {isBusy ? (
-                            <Loader2 className="h-5 w-5 animate-spin" />
-                          ) : (
-                            <X className="h-6 w-6" strokeWidth={3} />
-                          )}
-                          NO
-                        </button>
+                    ) : (
+                      <div className="flex flex-col items-center text-muted">
+                        <ImageOff size={36} />
+                        <span className="mt-1 text-xs">No product photo</span>
                       </div>
+                    )}
+                    <div className="absolute left-3 top-3">
+                      <SellerStatusPill status={enq.status} />
                     </div>
-                  )}
+                    <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-charcoal shadow-sm">
+                      <Clock size={12} className="text-muted" />
+                      {formatRelativeTime(enq.minutesAgo)}
+                    </span>
+                  </div>
 
-                  {/* Unlocked Contact after YES */}
-                  {isConfirmed && (
-                    <div className="mt-3.5 border-t border-white/[0.08] pt-3">
-                      {contact ? (
-                        <div className="space-y-1 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">
-                          <p className="font-bold text-white">{contact.full_name || 'Customer'}</p>
-                          {contact.phone && (
-                            <p className="flex items-center gap-1.5">
-                              <Phone className="h-3.5 w-3.5 text-emerald-400" />
-                              {contact.phone}
-                            </p>
-                          )}
-                          {contact.email && (
-                            <p className="flex items-center gap-1.5">
-                              <Mail className="h-3.5 w-3.5 text-emerald-400" />
-                              {contact.email}
-                            </p>
-                          )}
+                  {/* Details */}
+                  <div className="p-4">
+                    <h2 className="font-display text-lg font-extrabold text-charcoal">
+                      {enq.productName}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {enq.category || 'General'} · Qty {enq.quantity}
+                      {enq.quotedPrice != null
+                        ? ` · Quote ${formatCurrency(enq.quotedPrice, enq.currency || 'INR')}`
+                        : ''}
+                    </p>
+
+                    {enq.message && (
+                      <p className="mt-2.5 rounded-xl bg-ivory px-3 py-2 text-xs text-charcoal">
+                        “{enq.message}”
+                      </p>
+                    )}
+
+                    {/* LARGE YES / NO Buttons */}
+                    {isPending && (
+                      <div className="mt-4 space-y-2.5">
+                        <input
+                          type="number"
+                          min="0"
+                          value={quoteDrafts[enq.id] ?? ''}
+                          onChange={(e) =>
+                            setQuoteDrafts((p) => ({ ...p, [enq.id]: e.target.value }))
+                          }
+                          placeholder="Optional price quote (₹)"
+                          aria-label="Optional price quote"
+                          className="h-12 w-full rounded-xl border border-gray-200 bg-ivory px-3.5 text-base text-charcoal outline-none placeholder:text-muted focus:border-brand-600 focus:bg-white"
+                        />
+                        <div className="grid grid-cols-2 gap-3">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleRespond(enq, true)}
+                            className="flex h-14 items-center justify-center gap-2 rounded-xl bg-brand-600 text-base font-extrabold text-limeaccent-300 shadow-sm active:scale-[0.98] active:bg-brand-700 disabled:opacity-60"
+                          >
+                            {isBusy ? (
+                              <Loader2 size={20} className="animate-spin" />
+                            ) : (
+                              <Check size={22} strokeWidth={3} />
+                            )}
+                            YES
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleRespond(enq, false)}
+                            className="flex h-14 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-600 text-base font-extrabold text-white shadow-sm active:scale-[0.98] active:bg-rose-700 disabled:opacity-60"
+                          >
+                            {isBusy ? (
+                              <Loader2 size={20} className="animate-spin" />
+                            ) : (
+                              <X size={22} strokeWidth={3} />
+                            )}
+                            NO
+                          </button>
                         </div>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={revealingId === enq.id}
-                          onClick={() => handleRevealContact(enq.id)}
-                          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-500/20 py-2.5 text-xs font-bold text-violet-200 ring-1 ring-inset ring-violet-400/30"
-                        >
-                          <Phone className="h-3.5 w-3.5" />
-                          {revealingId === enq.id ? 'Loading...' : 'View Customer Contact'}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+                      </div>
+                    )}
+
+                    {/* Unlocked Contact after YES */}
+                    {isConfirmed && (
+                      <div className="mt-3.5 border-t border-gray-200 pt-3">
+                        {contact ? (
+                          <div className="space-y-1 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+                            <p className="font-bold text-charcoal">{contact.full_name || 'Customer'}</p>
+                            {contact.phone && (
+                              <a
+                                href={`tel:${contact.phone}`}
+                                className="flex items-center gap-1.5 font-semibold text-emerald-800 underline"
+                              >
+                                <Phone size={14} />
+                                {contact.phone}
+                              </a>
+                            )}
+                            {contact.email && (
+                              <p className="flex items-center gap-1.5">
+                                <Mail size={14} />
+                                {contact.email}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={revealingId === enq.id}
+                            onClick={() => handleRevealContact(enq.id)}
+                            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-50 text-xs font-semibold text-brand-600 ring-1 ring-inset ring-brand-200 active:bg-brand-100"
+                          >
+                            <Phone size={15} />
+                            {revealingId === enq.id ? 'Loading...' : 'View customer contact'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </AppShell>
   );
 }

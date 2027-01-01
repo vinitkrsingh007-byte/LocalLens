@@ -12,6 +12,7 @@ import {
   Store,
   WifiOff,
   MessageSquarePlus,
+  AlertCircle,
 } from 'lucide-react';
 import AppShell from '../../layouts/AppShell';
 import MapPlaceholder from '../../components/MapPlaceholder';
@@ -36,6 +37,7 @@ export default function AppShopDetailPage() {
   const [shop, setShop] = useState(null);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
   const [notFound, setNotFound] = useState(false);
 
   const [productName, setProductName] = useState(selectedProduct?.name || '');
@@ -53,6 +55,7 @@ export default function AppShopDetailPage() {
       }
       try {
         setLoading(true);
+        setErrorMsg('');
         const { data, error } = await supabase
           .from('shops')
           .select(
@@ -61,7 +64,11 @@ export default function AppShopDetailPage() {
           .eq('id', shopId)
           .maybeSingle();
 
-        if (error || !data) {
+        if (error) {
+          if (active) setErrorMsg(error.message || 'Could not load shop details.');
+          return;
+        }
+        if (!data) {
           if (active) setNotFound(true);
           return;
         }
@@ -156,274 +163,288 @@ export default function AppShopDetailPage() {
   return (
     <AppShell
       role={role || 'customer'}
-      title={shop?.name || 'Shop Details'}
+      title={shop?.name || 'Shop details'}
       subtitle={shop?.category || 'Local storefront'}
       hideNav
       headerRight={
-        <Link
-          to="/customer/home"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.06] text-slate-300"
-          aria-label="Back to home"
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          aria-label="Go back"
+          className="grid size-11 place-items-center rounded-full bg-white/10 active:bg-white/20"
         >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+          <ArrowLeft size={20} />
+        </button>
       }
     >
-      {!isOnline && (
-        <div className="mb-4 flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-          <WifiOff className="h-4 w-4 shrink-0 text-amber-400" />
-          You’re offline — live shop info requires internet.
-        </div>
-      )}
-
-      {loading ? (
-        <div className="space-y-4">
-          <div className="app-shimmer h-48 w-full rounded-3xl" />
-          <div className="app-shimmer h-36 w-full rounded-3xl" />
-          <div className="grid grid-cols-2 gap-3">
-            <div className="app-shimmer aspect-square rounded-2xl" />
-            <div className="app-shimmer aspect-square rounded-2xl" />
+      <div className="px-4 py-4 pb-24">
+        {!isOnline && (
+          <div className="mb-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-900">
+            <WifiOff size={16} className="shrink-0 text-amber-700" />
+            <span>You’re offline — live shop info requires internet.</span>
           </div>
-        </div>
-      ) : notFound || !shop ? (
-        <div className="rounded-3xl border border-white/[0.08] bg-[#14141D] p-8 text-center">
-          <Store className="mx-auto h-10 w-10 text-slate-600" />
-          <p className="mt-3 font-display text-base font-bold text-white">Shop unavailable</p>
-          <Link
-            to="/customer/home"
-            className="mt-4 inline-flex rounded-2xl bg-violet-500 px-5 py-2.5 text-xs font-bold text-white"
-          >
-            Back to Home
-          </Link>
-        </div>
-      ) : (
-        <div className="space-y-4 pb-16">
-          {/* Rich Cover Banner + Identity Card */}
-          <div className="overflow-hidden rounded-3xl border border-white/[0.08] bg-[#14141D]">
-            <div className="relative h-24 bg-gradient-to-br from-violet-700/80 via-purple-900/80 to-[#14141D]">
-              <div className="absolute right-3 top-3 flex items-center gap-1.5">
-                {shop.verified && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-1 text-[10px] font-extrabold text-[#0B0B10]">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Verified
-                  </span>
-                )}
-                <span
-                  className={cn(
-                    'rounded-full px-2.5 py-1 text-[10px] font-bold uppercase',
-                    shop.status === 'active'
-                      ? 'bg-white/15 text-white backdrop-blur-sm'
-                      : 'bg-amber-500/25 text-amber-200'
+        )}
+
+        {loading ? (
+          <div className="space-y-4" aria-busy="true">
+            <div className="app-shimmer h-44 w-full rounded-2xl" />
+            <div className="app-shimmer h-36 w-full rounded-2xl" />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="app-shimmer aspect-square rounded-2xl" />
+              <div className="app-shimmer aspect-square rounded-2xl" />
+            </div>
+          </div>
+        ) : errorMsg ? (
+          <div className="rounded-2xl bg-rose-50 p-6 text-center">
+            <AlertCircle size={32} className="mx-auto text-rose-600" />
+            <p className="mt-2 font-semibold text-charcoal">Could not load shop</p>
+            <p className="mt-1 text-sm text-muted">{errorMsg}</p>
+            <Link
+              to="/customer/home"
+              className="mt-4 inline-flex h-11 items-center rounded-xl bg-brand-600 px-5 text-sm font-semibold text-white"
+            >
+              Back to Home
+            </Link>
+          </div>
+        ) : notFound || !shop ? (
+          <div className="rounded-2xl bg-ivory p-8 text-center">
+            <Store size={40} className="mx-auto text-muted" />
+            <p className="mt-2 font-display text-base font-bold text-charcoal">Shop unavailable</p>
+            <Link
+              to="/customer/home"
+              className="mt-4 inline-flex h-11 items-center rounded-xl bg-brand-600 px-5 text-sm font-semibold text-white"
+            >
+              Back to Home
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {/* Identity Card */}
+            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+              <div className="relative h-20 bg-brand-600">
+                <div className="absolute right-3 top-3 flex items-center gap-1.5">
+                  {shop.verified && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-limeaccent-300 px-2.5 py-0.5 text-[11px] font-bold text-brand-600">
+                      <CheckCircle2 size={12} />
+                      Verified
+                    </span>
                   )}
-                >
-                  {shop.status === 'active' ? 'Open' : 'Review'}
-                </span>
-              </div>
-            </div>
-
-            <div className="px-5 pb-5">
-              <div className="-mt-8 flex items-end gap-3.5">
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-4 border-[#14141D] bg-violet-500 text-white shadow-lg">
-                  <Store className="h-7 w-7" />
-                </div>
-                <div className="min-w-0 pb-1">
-                  <h2 className="truncate font-display text-lg font-extrabold text-white">
-                    {shop.name}
-                  </h2>
-                  <p className="text-xs capitalize text-violet-300">
-                    {shop.type} · {shop.category}
-                  </p>
-                </div>
-              </div>
-
-              {shop.description && (
-                <p className="mt-3 text-xs leading-relaxed text-slate-300">{shop.description}</p>
-              )}
-
-              {/* Quick Stats Row */}
-              <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-[#0B0B10]/70 p-2.5 text-center">
-                <div>
-                  <p className="font-display text-sm font-extrabold text-white">
-                    {products.length}
-                  </p>
-                  <p className="text-[10px] text-slate-400">Listed Items</p>
-                </div>
-                <div className="border-x border-white/[0.08]">
-                  <p className="font-display text-sm font-extrabold capitalize text-violet-300">
-                    {shop.type}
-                  </p>
-                  <p className="text-[10px] text-slate-400">Seller Type</p>
-                </div>
-                <div>
-                  <p className="font-display text-sm font-extrabold text-emerald-300">
-                    {shop.minOrder ? `${shop.minOrder} min` : 'No Min'}
-                  </p>
-                  <p className="text-[10px] text-slate-400">Order Qty</p>
-                </div>
-              </div>
-
-              <div className="mt-4 space-y-2 text-xs text-slate-300">
-                <p className="flex items-start gap-2">
-                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-400" />
-                  <span>{shop.address}</span>
-                </p>
-                <p className="flex items-center gap-2">
-                  <Clock className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-                  <span>{shop.openHours}</span>
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* 2-Column Catalog Grid */}
-          {products.length > 0 && (
-            <section>
-              <div className="mb-2.5 flex items-center justify-between px-1">
-                <h3 className="font-display text-sm font-extrabold text-white">
-                  Store Catalog ({products.length})
-                </h3>
-              </div>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {products.map((p) => (
-                  <article
-                    key={p.id}
-                    className="flex flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#14141D]"
+                  <span
+                    className={cn(
+                      'rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize',
+                      shop.status === 'active'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-amber-200 text-amber-900'
+                    )}
                   >
-                    <div className="relative aspect-square w-full bg-[#1B1B27]">
-                      {p.imageUrl ? (
-                        <img
-                          src={p.imageUrl}
-                          alt={p.name}
-                          className="h-full w-full object-cover"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-slate-600">
-                          <Package className="h-8 w-8" />
-                        </div>
-                      )}
-                      <span
-                        className={cn(
-                          'absolute left-2 top-2 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase',
-                          p.stockStatus === 'out_of_stock'
-                            ? 'bg-rose-500/90 text-white'
-                            : 'bg-emerald-500/90 text-[#0B0B10]'
-                        )}
-                      >
-                        {p.stockStatus === 'out_of_stock' ? 'Out' : 'In Stock'}
-                      </span>
-                    </div>
-                    <div className="flex flex-1 flex-col p-3">
-                      <p className="line-clamp-2 text-xs font-bold leading-snug text-white">
-                        {p.name}
-                      </p>
-                      <div className="mt-auto pt-2">
-                        {p.price != null ? (
-                          <p className="font-display text-sm font-extrabold text-violet-300">
-                            {formatCurrency(p.price, p.currency || 'INR')}
-                          </p>
-                        ) : (
-                          <p className="text-[11px] text-slate-400">Ask quote</p>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => scrollToEnquiry(p.name)}
-                          className="mt-2 w-full rounded-xl bg-violet-500/20 py-1.5 text-[11px] font-extrabold text-violet-200 ring-1 ring-inset ring-violet-400/30 hover:bg-violet-500 hover:text-white"
-                        >
-                          Ask Stock
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                ))}
+                    {shop.status === 'active' ? 'Open' : 'Review'}
+                  </span>
+                </div>
               </div>
-            </section>
-          )}
 
-          {/* Dark Map Pin */}
-          <div className="h-48 overflow-hidden rounded-3xl border border-white/[0.08]">
-            <MapPlaceholder variant="fullbleed" theme="dark" sellers={[shop]} selectedId={shop.id} />
-          </div>
+              <div className="px-4 pb-4">
+                <div className="-mt-8 flex items-end gap-3">
+                  <div className="grid size-16 shrink-0 place-items-center rounded-2xl border-4 border-white bg-brand-50 text-brand-600 shadow-sm">
+                    <Store size={28} />
+                  </div>
+                  <div className="min-w-0 pb-1">
+                    <h2 className="truncate font-display text-lg font-extrabold text-charcoal">
+                      {shop.name}
+                    </h2>
+                    <p className="text-xs font-medium capitalize text-muted">
+                      {shop.type} · {shop.category}
+                    </p>
+                  </div>
+                </div>
 
-          {/* Ask Availability Form */}
-          <form
-            ref={formRef}
-            onSubmit={handleEnquire}
-            className="space-y-3 rounded-3xl border border-violet-400/30 bg-[#14141D] p-5"
-          >
-            <h3 className="flex items-center gap-2 font-display text-sm font-extrabold text-white">
-              <MessageSquarePlus className="h-4 w-4 text-violet-400" />
-              Ask Availability &amp; Quote
-            </h3>
-            <input
-              type="text"
-              value={productName}
-              onChange={(e) => setProductName(e.target.value)}
-              placeholder="Product name *"
-              className="w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
-            />
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                type="number"
-                min="1"
-                value={quantity}
-                onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
-                placeholder="Qty"
-                className="rounded-xl border border-white/10 bg-[#0B0B10] px-3 py-2 text-xs text-white"
-              />
+                {shop.description && (
+                  <p className="mt-3 text-sm leading-relaxed text-charcoal/85">{shop.description}</p>
+                )}
+
+                <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-ivory p-2.5 text-center">
+                  <div>
+                    <p className="font-display text-sm font-extrabold text-charcoal">
+                      {products.length}
+                    </p>
+                    <p className="text-[11px] text-muted">Items</p>
+                  </div>
+                  <div className="border-x border-gray-200">
+                    <p className="font-display text-sm font-extrabold capitalize text-brand-600">
+                      {shop.type}
+                    </p>
+                    <p className="text-[11px] text-muted">Type</p>
+                  </div>
+                  <div>
+                    <p className="font-display text-sm font-extrabold text-charcoal">
+                      {shop.minOrder ? `${shop.minOrder} min` : 'No min'}
+                    </p>
+                    <p className="text-[11px] text-muted">Order qty</p>
+                  </div>
+                </div>
+
+                <div className="mt-4 space-y-2 text-xs text-charcoal">
+                  <p className="flex items-start gap-2">
+                    <MapPin size={14} className="mt-0.5 shrink-0 text-brand-600" />
+                    <span>{shop.address}</span>
+                  </p>
+                  <p className="flex items-center gap-2">
+                    <Clock size={14} className="shrink-0 text-muted" />
+                    <span>{shop.openHours}</span>
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Catalog */}
+            {products.length > 0 && (
+              <section>
+                <h3 className="mb-2.5 font-display text-base font-bold text-charcoal">
+                  Store catalog ({products.length})
+                </h3>
+                <div className="grid grid-cols-2 gap-3">
+                  {products.map((p) => (
+                    <article
+                      key={p.id}
+                      className="flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white"
+                    >
+                      <div className="relative aspect-square w-full bg-ivory">
+                        {p.imageUrl ? (
+                          <img
+                            src={p.imageUrl}
+                            alt={p.name}
+                            className="h-full w-full object-cover"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div className="grid h-full w-full place-items-center text-muted/60">
+                            <Package size={32} />
+                          </div>
+                        )}
+                        <span
+                          className={cn(
+                            'absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-bold',
+                            p.stockStatus === 'out_of_stock'
+                              ? 'bg-rose-600 text-white'
+                              : 'bg-brand-600 text-limeaccent-300'
+                          )}
+                        >
+                          {p.stockStatus === 'out_of_stock' ? 'Out' : 'In stock'}
+                        </span>
+                      </div>
+                      <div className="flex flex-1 flex-col p-3">
+                        <p className="line-clamp-2 text-xs font-semibold leading-snug text-charcoal">
+                          {p.name}
+                        </p>
+                        <div className="mt-auto pt-2">
+                          {p.price != null ? (
+                            <p className="font-display text-sm font-extrabold text-charcoal">
+                              {formatCurrency(p.price, p.currency || 'INR')}
+                            </p>
+                          ) : (
+                            <p className="text-xs text-muted">Ask quote</p>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => scrollToEnquiry(p.name)}
+                            className="mt-2 h-11 w-full rounded-xl bg-brand-600 text-xs font-semibold text-white active:bg-brand-700"
+                          >
+                            Ask stock
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Map Pin */}
+            <div className="h-48 overflow-hidden rounded-2xl border border-gray-200">
+              <MapPlaceholder variant="fullbleed" theme="light" sellers={[shop]} selectedId={shop.id} />
+            </div>
+
+            {/* Ask Availability Form */}
+            <form
+              ref={formRef}
+              onSubmit={handleEnquire}
+              className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4"
+            >
+              <h3 className="flex items-center gap-2 font-display text-base font-bold text-charcoal">
+                <MessageSquarePlus size={18} className="text-brand-600" />
+                Ask availability &amp; quote
+              </h3>
               <input
                 type="text"
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="Color, size, pickup time..."
-                className="col-span-2 rounded-xl border border-white/10 bg-[#0B0B10] px-3 py-2 text-xs text-white placeholder:text-slate-500"
+                value={productName}
+                onChange={(e) => setProductName(e.target.value)}
+                placeholder="Product name *"
+                aria-label="Product name"
+                className="h-12 w-full rounded-xl border border-gray-200 bg-ivory px-3.5 text-base text-charcoal outline-none focus:border-brand-600 focus:bg-white"
               />
-            </div>
-            <button
-              type="submit"
-              disabled={submitting || shop.status !== 'active' || !isOnline}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-500 py-3 text-xs font-extrabold text-white disabled:opacity-50"
-            >
-              <Send className="h-3.5 w-3.5" />
-              {!isOnline ? "You're offline" : submitting ? 'Sending...' : 'Send Stock Request'}
-            </button>
-          </form>
-
-          {/* Flipkart-style Sticky Bottom Action Bar (native full-width flush) */}
-          <div
-            className="fixed bottom-0 left-1/2 z-40 w-full max-w-5xl -translate-x-1/2 border-t border-white/10 bg-[#12121A]/96 px-4 pt-2.5 shadow-[0_-10px_32px_rgba(0,0,0,0.5)] backdrop-blur-xl"
-            style={{ paddingBottom: 'calc(0.65rem + env(safe-area-inset-bottom, 0px))' }}
-          >
-            <div className="flex items-center gap-2">
-              {shop.phone && (
-                <a
-                  href={`tel:${shop.phone}`}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.06] py-2.5 text-xs font-bold text-white"
-                >
-                  <Phone className="h-3.5 w-3.5 text-emerald-400" />
-                  Call
-                </a>
-              )}
-              {directionsUrl && (
-                <a
-                  href={directionsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.06] py-2.5 text-xs font-bold text-white"
-                >
-                  <Navigation className="h-3.5 w-3.5 text-violet-300" />
-                  Directions
-                </a>
-              )}
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  type="number"
+                  min="1"
+                  value={quantity}
+                  onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+                  placeholder="Qty"
+                  aria-label="Quantity"
+                  className="h-12 rounded-xl border border-gray-200 bg-ivory px-3 text-base text-charcoal outline-none focus:border-brand-600 focus:bg-white"
+                />
+                <input
+                  type="text"
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Color, size, note..."
+                  aria-label="Optional note"
+                  className="col-span-2 h-12 rounded-xl border border-gray-200 bg-ivory px-3 text-base text-charcoal outline-none focus:border-brand-600 focus:bg-white"
+                />
+              </div>
               <button
-                type="button"
-                onClick={() => scrollToEnquiry()}
-                className="flex flex-[1.4] items-center justify-center gap-1.5 rounded-xl bg-violet-500 py-2.5 text-xs font-extrabold text-white shadow-[0_4px_16px_rgba(139,92,246,0.45)]"
+                type="submit"
+                disabled={submitting || shop.status !== 'active' || !isOnline}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 text-sm font-semibold text-white active:bg-brand-700 disabled:opacity-50"
               >
-                <Send className="h-3.5 w-3.5" />
-                Ask Stock
+                <Send size={16} />
+                {!isOnline ? "You're offline" : submitting ? 'Sending...' : 'Send stock request'}
               </button>
-            </div>
+            </form>
+          </div>
+        )}
+      </div>
+
+      {/* Sticky Bottom Action Bar */}
+      {!loading && !notFound && shop && (
+        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-md border-t border-gray-200 bg-white px-4 pb-[calc(0.65rem+env(safe-area-inset-bottom))] pt-2.5 shadow-[0_-8px_24px_rgba(18,61,50,0.08)]">
+          <div className="flex items-center gap-2">
+            {shop.phone && (
+              <a
+                href={`tel:${shop.phone}`}
+                className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white text-xs font-semibold text-charcoal active:bg-ivory"
+              >
+                <Phone size={16} className="text-brand-600" />
+                Call
+              </a>
+            )}
+            {directionsUrl && (
+              <a
+                href={directionsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white text-xs font-semibold text-charcoal active:bg-ivory"
+              >
+                <Navigation size={16} className="text-brand-600" />
+                Directions
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => scrollToEnquiry()}
+              className="flex h-12 flex-[1.4] items-center justify-center gap-1.5 rounded-xl bg-brand-600 text-xs font-semibold text-white active:bg-brand-700"
+            >
+              <Send size={16} />
+              Ask stock
+            </button>
           </div>
         </div>
       )}

@@ -1,5 +1,8 @@
 {
   "appId": "com.locallens.app",
   "appName": "LocalLens",
-  "webDir": "dist"
+  "webDir": "dist",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "auto"
+  }
 }
